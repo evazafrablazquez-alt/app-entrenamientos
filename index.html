@@ -4,74 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VCH Entrenamientos</title>
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#1C1B2E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VCH">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192-v2.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--card:light-dark(#fff,#1b1b1f);--ink:light-dark(#111114,#f1f1f3);--mut:light-dark(#5e5e66,#a8a8b0);--brand:#000;--acc:#c8202f;--ok:#1f9d63;--line:light-dark(#e1e1e5,#2e2e34)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#1C1B2E;--card:#2A2944;--row:#34335A;--ink:#FFF6E9;--mut:#BDB8DC;--brand:#1C1B2E;--acc:#FF6B5B;--accd:#B8382B;--lim:#FFD84D;--cel:#6FB1FF;--lila:#C9A7FF;--ok:#6FB1FF;--line:#3D3B5E;--on:#1C1B2E}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
-header{background:var(--brand);color:#fff;padding:20px 16px 0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Quicksand,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Comfortaa,Quicksand,sans-serif;font-weight:600;line-height:1.12;margin:0}
+header{background:var(--bg);color:var(--ink);padding:20px 16px 0}
 header .in,main{max-width:900px;margin:0 auto}
-header h1{font-size:clamp(30px,6vw,44px);font-weight:800}
-header p{margin:6px 0 14px;opacity:.85}
-nav{display:flex;gap:4px;overflow-x:auto}
-nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;opacity:.8}
-nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+header h1{font-size:clamp(26px,5.5vw,38px)}
+header p{margin:8px 0 14px;color:var(--mut)}
+header::after{content:"";display:block;height:8px;max-width:900px;margin:0 auto;border-radius:99px;background:repeating-linear-gradient(90deg,var(--lim) 0 14px,var(--acc) 14px 28px);opacity:.9}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px}
+nav a{color:var(--ink);text-decoration:none;padding:10px 16px;border-radius:999px;font:600 15px Comfortaa,sans-serif;white-space:nowrap;background:var(--card)}
+nav a.on{background:var(--lim);color:var(--on)}
 main{padding:18px 16px 60px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card{background:var(--card);border:0;border-radius:24px;padding:16px;margin-bottom:14px}
 .w{display:flex;gap:14px;align-items:center;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
-.date{flex:none;width:58px;text-align:center;background:var(--acc);color:#fff;border-radius:10px;padding:6px 0;font-family:Archivo;font-weight:800;line-height:1.1}
-.date small{display:block;font:600 12px Inter;opacity:.85;text-transform:capitalize}
-.done .date{background:var(--ok)}
-.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--mut);font-weight:600}
-.tag.ok{background:var(--ok);color:#fff}.tag.hoy{background:var(--acc);color:#fff}
+.date{flex:none;width:58px;text-align:center;background:var(--acc);color:var(--on);border-radius:18px;padding:7px 0;font:600 22px/1.05 Comfortaa,sans-serif}
+.date small{display:block;font:600 12px Quicksand,sans-serif;text-transform:capitalize}
+.done .date{background:var(--cel)}
+.tag{display:inline-block;font-size:12px;padding:3px 11px;border-radius:99px;background:var(--row);color:var(--mut);font-weight:700}
+.tag.ok{background:var(--cel);color:var(--on)}.tag.hoy{background:var(--lim);color:var(--on)}
 .mut{color:var(--mut);font-size:14px}
-button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;cursor:pointer}
-button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button.ok{background:var(--ok)}
-button.del{background:transparent;color:var(--acc);border:1px solid var(--acc)}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input,textarea,select{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+button,.btn{font:600 15px Comfortaa,sans-serif;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--acc);color:var(--on);cursor:pointer;box-shadow:0 4px 0 var(--accd)}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--accd)}
+button.sec{background:var(--row);color:var(--ink);box-shadow:none}
+button.ok{background:var(--lim);color:var(--on);box-shadow:0 4px 0 #B8962B}
+button.del{background:transparent;color:var(--acc);border:2px solid var(--acc);box-shadow:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--lila);outline-offset:2px}
+input,textarea,select{font:500 16px Quicksand,sans-serif;width:100%;padding:10px 14px;border:2px solid var(--line);border-radius:16px;background:var(--row);color:var(--ink);min-height:44px}
+input::placeholder,textarea::placeholder{color:#8F8AB5}
 textarea{min-height:80px;resize:vertical}
-label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+label{display:block;font:600 14px Comfortaa,sans-serif;margin:12px 0 6px}
+a{color:var(--cel)}
+code{background:var(--row);padding:1px 6px;border-radius:6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
-.ex{border-top:1px solid var(--line);padding:12px 0}
-.ex:first-child{border-top:0}
+.ex{background:var(--row);border-radius:18px;padding:12px;margin-top:10px}
 .exh{display:flex;gap:10px;align-items:flex-start}
-.exh input[type=checkbox]{width:28px;height:28px;min-height:0;flex:none;margin-top:2px;accent-color:var(--ok)}
-.big{font-family:Archivo;font-weight:800;font-size:18px}
+.exh input[type=checkbox]{width:30px;height:30px;min-height:0;flex:none;margin-top:2px;accent-color:var(--acc)}
+.big{font-size:18px}
 .empty{text-align:center;padding:40px 16px;color:var(--mut)}
-.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;display:none;z-index:9}
-video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:8px}
+.msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--lim);color:var(--on);padding:10px 20px;border-radius:999px;font-weight:700;display:none;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+video{width:100%;max-height:420px;border-radius:16px;background:#000;margin-top:8px}
 .filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-.filters button{min-height:38px}
-.filters button.on{background:var(--brand)}
-.filters button:not(.on){background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.libitem{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
-.confirm{background:var(--acc);color:#fff;border-radius:10px;padding:12px;margin-top:10px}
-.confirm button{background:#fff;color:var(--acc)}
-@media(prefers-reduced-motion:no-preference){.card{transition:transform .15s}.w:hover .date{transform:scale(1.04)}}
+.filters button{min-height:38px;box-shadow:none}
+.filters button.on{background:var(--lila);color:var(--on)}
+.filters button:not(.on){background:var(--card);color:var(--ink)}
+.libitem{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:2px solid var(--line);padding:10px 0}
+.confirm{background:var(--row);border:2px solid var(--acc);color:var(--ink);border-radius:18px;padding:12px;margin-top:10px}
+details summary{cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.w:hover .date{transform:rotate(-4deg)}.date{transition:transform .15s}}
 .auth{max-width:420px;margin:30px auto}
 .hidden{display:none!important}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-#out{background:transparent;border:1px solid rgba(255,255,255,.5);min-height:36px;font-size:14px}
-#install{background:#fff;color:var(--brand);min-height:36px;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#out{background:var(--card);color:var(--ink);box-shadow:none;min-height:36px;font-size:13px}
+#install{background:var(--lim);color:var(--on);box-shadow:none;min-height:36px;font-size:13px}
+.logo{width:56px;height:56px;border-radius:18px;flex:none;box-shadow:0 5px 0 var(--lila)}
 </style>
 </head>
 <body>
 <header style="padding-top:max(20px,env(safe-area-inset-top))"><div class="in">
-<div class="top"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="icons/logo-96.png" alt="" width="56" height="56" style="border-radius:10px;flex:none"><h1>VCH Entrenamientos</h1></div><div class="row"><button id="install" class="hidden">Instalar app</button><button id="out" class="hidden">Salir</button></div></div>
+<div class="top"><div class="row" style="gap:12px;flex-wrap:nowrap"><img src="icons/logo-96.png" alt="" width="56" height="56" class="logo"><h1>VCH Entrenamientos</h1></div><div class="row"><button id="install" class="hidden">Instalar app</button><button id="out" class="hidden">Salir</button></div></div>
 <p id="sub">Lo que te manda tu entrenador, lo que haces y cómo te ha ido.</p>
 <nav id="nav" class="hidden"><a href="#lista" id="n-lista">Entrenamientos</a><a href="#nuevo" id="n-nuevo">Crear entrenamiento</a><a href="#ejercicios" id="n-ejercicios">Ejercicios</a></nav>
 </div></header>
