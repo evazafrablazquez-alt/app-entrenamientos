@@ -1,5 +1,5 @@
 // Service worker: guarda la app para que abra rápido y sin conexión. Los datos siempre van a la red.
-const CACHE = 'entrenos-v6';
+const CACHE = 'entrenos-v7';
 const SHELL = ['./', './index.html', './app.js', './config.js', './vendor/supabase.js', './manifest.webmanifest', './icons/icon-192-v3.png', './icons/icon-512-v3.png', './icons/logo-v3.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
