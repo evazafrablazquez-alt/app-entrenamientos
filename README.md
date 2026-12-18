@@ -1,4 +1,4 @@
-# Mis entrenamientos
+# VCH Entrenamientos
 
 App web instalable (PWA) para que un entrenador envíe entrenamientos y su pupila los vea, los marque como hechos y apunte pesos, repeticiones, esfuerzo, comentarios y vídeos.
 
