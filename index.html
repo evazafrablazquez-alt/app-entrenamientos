@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mis entrenamientos</title>
+<meta name="theme-color" content="#16307a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Entrenos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#0b1226);--card:light-dark(#fff,#16203d);--ink:light-dark(#111a33,#eef1f8);--mut:light-dark(#5b6580,#a3acc4);--brand:#16307a;--acc:#ff5a3c;--ok:#1f9d63;--line:light-dark(#dfe3ec,#2a3558)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+header{background:var(--brand);color:#fff;padding:20px 16px 0}
+header .in,main{max-width:900px;margin:0 auto}
+header h1{font-size:clamp(30px,6vw,44px);font-weight:800}
+header p{margin:6px 0 14px;opacity:.85}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;opacity:.8}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:18px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.w{display:flex;gap:14px;align-items:center;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.date{flex:none;width:58px;text-align:center;background:var(--brand);color:#fff;border-radius:10px;padding:6px 0;font-family:Archivo;font-weight:800;line-height:1.1}
+.date small{display:block;font:600 12px Inter;opacity:.85;text-transform:capitalize}
+.done .date{background:var(--ok)}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--mut);font-weight:600}
+.tag.ok{background:var(--ok);color:#fff}.tag.hoy{background:var(--acc);color:#fff}
+.mut{color:var(--mut);font-size:14px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.ok{background:var(--ok)}
+button.del{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea,select{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.ex{border-top:1px solid var(--line);padding:12px 0}
+.ex:first-child{border-top:0}
+.exh{display:flex;gap:10px;align-items:flex-start}
+.exh input[type=checkbox]{width:28px;height:28px;min-height:0;flex:none;margin-top:2px;accent-color:var(--ok)}
+.big{font-family:Archivo;font-weight:800;font-size:18px}
+.empty{text-align:center;padding:40px 16px;color:var(--mut)}
+.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;display:none;z-index:9}
+video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:8px}
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filters button{min-height:38px}
+.filters button.on{background:var(--brand)}
+.filters button:not(.on){background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.libitem{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.confirm{background:var(--acc);color:#fff;border-radius:10px;padding:12px;margin-top:10px}
+.confirm button{background:#fff;color:var(--acc)}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .15s}.w:hover .date{transform:scale(1.04)}}
+.auth{max-width:420px;margin:30px auto}
+.hidden{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#out{background:transparent;border:1px solid rgba(255,255,255,.5);min-height:36px;font-size:14px}
+#install{background:#fff;color:var(--brand);min-height:36px;font-size:14px}
+</style>
+</head>
+<body>
+<header style="padding-top:max(20px,env(safe-area-inset-top))"><div class="in">
+<div class="top"><h1>Mis entrenamientos</h1><div class="row"><button id="install" class="hidden">Instalar app</button><button id="out" class="hidden">Salir</button></div></div>
+<p id="sub">Lo que te manda tu entrenador, lo que haces y cómo te ha ido.</p>
+<nav id="nav" class="hidden"><a href="#lista" id="n-lista">Entrenamientos</a><a href="#nuevo" id="n-nuevo">Crear entrenamiento</a><a href="#ejercicios" id="n-ejercicios">Ejercicios</a></nav>
+</div></header>
+<main id="app"><p class="empty">Cargando…</p></main>
+<div class="msg" id="msg"></div>
+<datalist id="exlist"></datalist>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
