@@ -9,14 +9,18 @@ const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pat
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`, br = await chromium.launch(), errs = [];
   const abrir = async (init, esquema = 'dark') => { const c = await br.newContext({viewport:{width:390, height:844}, colorScheme:esquema, deviceScaleFactor:1, serviceWorkers:'block', locale:'es-ES', timezoneId:'Europe/Madrid'}); const p = await c.newPage(); p.setDefaultTimeout(5000);
-    p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errs.push(m.text())); await p.addInitScript(init || ''); await p.goto(base); await p.waitForSelector('h1'); return p; };
+    p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errs.push(m.text())); await p.addInitScript(init || ''); await p.goto(base); await p.waitForSelector('h1'); const clic = p.click.bind(p); p.click = async (...a) => { await clic(...a); await p.waitForTimeout(50); }; return p; }; // hashchange y guardados llegan un instante después del clic
   const foto = async (p, n) => { const an = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(an <= 0, `${n}: desborda ${an}px`); if (out) await p.screenshot({path:path.join(out, n + '.png'), fullPage:true}); };
   const ir = (p, h) => p.evaluate(x => { location.hash = x; }, h).then(() => p.waitForTimeout(60)), txt = p => p.innerText('#app');
   const db = (p, f) => p.evaluate(f);
 
-  /* Atleta */
+  // Los recorridos no comparten datos: van en paralelo
+  const atleta = async () => {
   let p = await abrir(); await p.waitForSelector('.dias'); await foto(p, '01-semana');
   assert.match(await txt(p), /Campeonato autonómico[\s\S]*46/); assert.match(await txt(p), /1 entreno atrasado/);
+  // vista de día: se abre al pulsar un día, enseña los kilos y se conserva al volver de un entreno
+  await p.click('.dias a.hoy'); await foto(p, '01b-dia'); assert.match(await txt(p), /4 × 4\s*75 %\s*60 kg/); assert.match(await txt(p), /Entrenar y apuntar/); await p.click('a:has-text("Entrenar y apuntar")'); await p.click('a.back'); assert.equal(await p.locator('.dias a.sel').count(), 1);
+  const dt = await p.innerText('.dias a.sel .num'); await p.click('#semsig'); assert.notEqual(await p.innerText('.dias a.sel .num'), dt); await p.click('#semhoy'); assert.equal(await p.innerText('.dias a.sel .num'), dt); await p.click('#nav a[href="#semana"]'); assert.equal(await p.locator('.dias a.sel').count(), 0);
   await p.click('.dia.hoy a.it >> nth=-1'); await foto(p, '02-entreno');
   let t = await txt(p); assert.match(t, /% sobre Arrancada: 80 kg/); assert.equal(await p.getAttribute('.lin .kgin', 'placeholder'), '40'); assert.match(t, /Última vez.*20 × 10, 20 × 10, 22,5 × 8/); assert.match(t, /Intensidad/);
   await p.click('.lin >> nth=0 >> .tick'); await p.fill('.lin >> nth=3 >> .kgin', '82,5'); await p.click('.lin >> nth=3 >> .tick');
@@ -37,22 +41,25 @@ const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pat
   await ir(p, 'ejercicios'); await p.click('#verimp'); await p.fill('#imp', 'Ejercicio\tTipo\tGrupo\tDescripción\tMáximo de\nArrancada de potencia\tHalterofilia\tTécnica\tSin sentadilla\tArrancada\nDominadas\tHipertrofia\tEspalda\nArrancada\tHalterofilia'); await p.click('#revimp'); assert.match(await txt(p), /2 ejercicios nuevos, 1 ya estaban/); await foto(p, '06-importar'); await p.click('#doimp'); await p.waitForTimeout(120);
   assert.equal(await db(p, () => DEMO_DB.ejercicios.find(e => e.nombre === 'Arrancada de potencia').base_id), 'arr'); await p.type('#eq', 'domin'); assert.equal(await p.locator('.lib').count(), 1); assert.equal(await p.inputValue('#eq'), 'domin');
   await p.click('[data-editex]'); await p.fill('#x-g', 'Dorsal'); await p.click('[data-dlg=si]'); await p.waitForTimeout(80); assert.match(await txt(p), /Dorsal/);
-  await ir(p, 'perfil'); await p.setInputFiles('#foto', path.join(root, 'icons/icon-512-v3.png')); await p.waitForSelector('.av.xl img'); await p.click('[data-tema=dia]'); await p.click('[data-redondeo="2.5"]'); await p.waitForTimeout(80); await foto(p, '07-perfil-dia'); await ir(p, 'semana'); await foto(p, '08-semana-dia'); await p.context().close();
+  await ir(p, 'perfil'); await p.setInputFiles('#foto', path.join(root, 'icons/icon-512-v3.png')); await p.waitForSelector('.av.xl img'); await p.click('[data-tema=dia]'); await p.click('[data-redondeo="2.5"]'); await p.waitForTimeout(80); await foto(p, '07-perfil-dia'); await ir(p, 'semana'); await foto(p, '08-semana-dia'); await p.context().close(); };
 
-  /* Entrenador */
-  p = await abrir('window.DEMO_USER="coach"', 'light'); await p.waitForSelector('a.card'); await foto(p, '10-atletas'); await p.click('a.card >> nth=0'); await foto(p, '11-atleta');
+  const entrenador = async () => {
+  let p = await abrir('window.DEMO_USER="coach"', 'light'); await p.waitForSelector('a.card'); await foto(p, '10-atletas'); await p.click('a.card >> nth=0'); await foto(p, '11-atleta');
   await p.click('#copsem'); await p.check('[data-csa=pablo]'); assert.match(await p.innerText('#cs-n'), /semana del/); const antes = await db(p, () => DEMO_DB.entrenamientos.length); await p.click('[data-dlg=si]'); await p.waitForTimeout(100); assert.ok(await db(p, () => DEMO_DB.entrenamientos.length) >= antes + 4); assert.ok(await p.locator('#semhoy').count());
   await p.click('#semhoy'); await p.click('.dia.hoy [data-crear]'); await p.fill('#e-title', 'Prueba'); await p.fill('#i-name-0', 'Arrancada colgante'); assert.equal(await p.inputValue('#i-refId-0'), 'arr'); await p.fill('#l-0-0-series', '4'); await p.fill('#l-0-0-reps', '3'); await p.fill('#l-0-0-pct', '71');
   await p.check('[data-pick=lucia]'); assert.match(await p.innerText('#pv-0-0'), /71 % = 57 kg para Lucía/); await p.click('[data-addl="0"]'); await p.fill('#l-0-1-kg', '60'); await p.click('[data-additem=hipertrofia]'); await p.fill('#i-name-1', 'Remo con mancuerna'); await p.fill('#l-1-0-series', '3'); await foto(p, '12-editor');
+  await p.click('[data-additem=hipertrofia]'); await p.fill('#i-name-2', 'Remo raro'); await p.click('#nb-2'); assert.equal(await p.inputValue('#x-n'), 'Remo raro'); assert.equal(await p.inputValue('#x-t'), 'hipertrofia'); await p.click('[data-dlg=si]'); await p.waitForTimeout(100); assert.equal(await db(p, () => DEMO_DB.ejercicios.at(-1).nombre), 'Remo raro'); assert.equal(await p.isVisible('#nb-2'), false); assert.equal(await p.inputValue('#e-title'), 'Prueba');
   await p.reload(); await ir(p, 'nuevo'); assert.equal(await p.inputValue('#e-title'), 'Prueba', 'el borrador sobrevive a recargar');
   await p.click('#savew'); await p.waitForTimeout(100); assert.match(await txt(p), /Prueba/); await p.click('a.it:has-text("Prueba")'); await foto(p, '13-entreno-entrenador'); await p.click('a:has-text("Editar")'); await p.fill('#e-title', 'Prueba 2'); await p.click('#savew'); await p.waitForTimeout(100); assert.match(await txt(p), /Prueba 2/);
   await p.click('a:has-text("Editar")'); await p.click('#delw'); await p.click('[data-dlg=si]'); await p.waitForTimeout(100); assert.doesNotMatch(await txt(p), /Prueba 2/);
-  await ir(p, 'calendario'); await p.selectOption('#calat', 'pablo'); await foto(p, '14-calendario-entrenador'); await ir(p, 'atletamarcas-lucia'); await foto(p, '15-marcas-entrenador'); await ir(p, 'atletaajustes-pablo'); await p.check('#permbib'); await p.waitForTimeout(60); assert.equal(await db(p, () => DEMO_DB.perfiles[2].gestiona_biblioteca), true); await p.context().close();
+  await ir(p, 'atletas'); await p.click('a.card >> nth=0'); await p.click('#vdia'); await foto(p, '11b-dia-entrenador'); assert.match(await txt(p), /Crear entreno este día/);
+  await ir(p, 'calendario'); await p.selectOption('#calat', 'pablo'); await foto(p, '14-calendario-entrenador'); await ir(p, 'atletamarcas-lucia'); await foto(p, '15-marcas-entrenador'); await ir(p, 'atletaajustes-pablo'); await p.check('#permbib'); await p.waitForTimeout(60); assert.equal(await db(p, () => DEMO_DB.perfiles[2].gestiona_biblioteca), true); await p.context().close(); };
 
   /* Antes de pegar el SQL 003: lo básico funciona y lo nuevo no aparece */
-  for (const u of ['lucia', 'coach']) { p = await abrir(`window.DEMO_SIN_MIGRAR=true;window.DEMO_USER="${u}"`); await p.waitForSelector(u === 'coach' ? 'a.card' : '.dias'); for (const h of ['calendario', 'ejercicios', 'perfil', 'nuevo']) { await ir(p, h); assert.equal(await p.locator('#nuevoev,#foto,#nuevamarca').count(), 0); }
+  const sinMigrar = async u => { const p = await abrir(`window.DEMO_SIN_MIGRAR=true;window.DEMO_USER="${u}"`); await p.waitForSelector(u === 'coach' ? 'a.card' : '.dias'); for (const h of ['calendario', 'ejercicios', 'perfil', 'nuevo']) { await ir(p, h); assert.equal(await p.locator('#nuevoev,#foto,#nuevamarca').count(), 0); }
     if (u === 'lucia') { await ir(p, 'semana'); await p.click('.dia.hoy a.it >> nth=-1'); await p.click('#done'); await p.waitForTimeout(80); assert.match(await txt(p), /Hecho el/); } await p.context().close(); }
   /* Pantalla estrecha y sesión cerrada */
-  p = await abrir(); await p.setViewportSize({width:320, height:640}); for (const h of ['semana', 'calendario', 'marcas', 'perfil']) { await ir(p, h); await foto(p, '20-320-' + h); } await ir(p, 'semana'); await p.click('.dia.hoy a.it >> nth=-1'); await foto(p, '20-320-entreno'); await ir(p, 'perfil'); await p.click('#salir'); await p.waitForSelector('#authf'); await foto(p, '21-login');
+  const estrecha = async () => { const p = await abrir(); await p.setViewportSize({width:320, height:640}); for (const h of ['semana', 'calendario', 'marcas', 'perfil']) { await ir(p, h); await foto(p, '20-320-' + h); } await ir(p, 'semana'); await p.click('.dia.hoy a.it >> nth=-1'); await foto(p, '20-320-entreno'); await ir(p, 'perfil'); await p.click('#salir'); await p.waitForSelector('#authf'); await foto(p, '21-login'); };
+  await Promise.all([atleta(), entrenador(), sinMigrar('lucia'), sinMigrar('coach'), estrecha()]);
   assert.deepEqual(errs, []); console.log('Recorrido completo sin errores'); await br.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
