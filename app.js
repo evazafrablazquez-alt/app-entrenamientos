@@ -21,7 +21,7 @@ const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]
 const cfg = window.APP_CONFIG || {};
 let sb = null, session = null, me = null, trainer = null;
 let athletes = [], W = [], L = {}, E = [], M = [], V = [], loaded = false, err = '';
-let lunesSel = X.lunes(X.hoy()), mesSel = X.hoy().slice(0, 7), diaSel = X.hoy(), calAtleta = '';
+let diaVista = null, lunesSel = X.lunes(X.hoy()), mesSel = X.hoy().slice(0, 7), diaSel = X.hoy(), calAtleta = '';
 let draft = null, work = null, selAthlete = store.get('vch-atleta'), marcaSel = null, calc = {ej:'', pct:''}, q = '', qTipo = '', exEdit = null, importar = null;
 const rechazados = new Set();
 
@@ -213,13 +213,14 @@ const evento = (e, borrar) => `<div class="ev"><i class="pt ${e.tipo === 'compet
 function cabAtleta(id, tab) {
   const a = atleta(id);
   return `<div><a class="back" href="#atletas">${ico('izq')}Atletas</a><div class="row nw" style="gap:14px">${avatar(a)}<h1 class="grow">${esc(nombreDe(a))}</h1></div></div>
-  <div class="seg"><a href="#atleta-${esc(id)}" class="${tab === 'semana' ? 'on' : ''}">Semana</a>${mig() ? `<a href="#atletamarcas-${esc(id)}" class="${tab === 'marcas' ? 'on' : ''}">Marcas</a>` : ''}<a href="#atletaajustes-${esc(id)}" class="${tab === 'ajustes' ? 'on' : ''}">Ajustes</a></div>`;
+  <div class="seg"><a href="#atleta-${esc(id)}" class="${tab === 'semana' ? 'on' : ''}">Entrenos</a>${mig() ? `<a href="#atletamarcas-${esc(id)}" class="${tab === 'marcas' ? 'on' : ''}">Marcas</a>` : ''}<a href="#atletaajustes-${esc(id)}" class="${tab === 'ajustes' ? 'on' : ''}">Ajustes</a></div>`;
 }
 const existe = id => { if (atleta(id)) return true; ir('atletas'); return false; };
 
 function renderSemana(id) {
   const coach = isCoach(); if (coach) { if (!existe(id)) return; selAthlete = id; store.set('vch-atleta', id); }
-  const t = X.hoy(), ini = lunesSel, dias = [...Array(7)].map((_, i) => X.sumar(ini, i)), fin = dias[6], actual = ini === X.lunes(t);
+  if (diaVista) lunesSel = X.lunes(diaVista);
+  const dv = diaVista, t = X.hoy(), ini = lunesSel, dias = [...Array(7)].map((_, i) => X.sumar(ini, i)), fin = dias[6], actual = ini === X.lunes(t);
   const mios = W.filter(w => w.athlete === id), sem = mios.filter(w => w.date >= ini && w.date <= fin), ev = eventosDe(id);
   const n = sem.filter(hecho).length, sig = sem.find(w => !hecho(w) && w.date >= t) || sem.find(w => !hecho(w));
   const tarde = actual ? mios.filter(w => atrasado(w) && w.date < ini).reverse() : [];
@@ -227,15 +228,26 @@ function renderSemana(id) {
   const h = new Date().getHours();
   app.innerHTML = `<div class="stack">
   ${coach ? cabAtleta(id, 'semana') : `<div class="row nw between" style="align-items:flex-start"><div><div class="over">${larga(t)}</div><h1 style="margin-top:6px">${h < 6 || h >= 21 ? 'Buenas noches' : h < 14 ? 'Buenos días' : 'Buenas tardes'}, <em>${esc(me.nombre.split(' ')[0])}</em></h1></div><a href="#perfil" aria-label="Tu perfil">${avatar(me)}</a></div>`}
-  <div><div class="row nw between"><button class="ico sec" id="semant" aria-label="Semana anterior">${ico('izq')}</button><div style="text-align:center"><strong>${corta(ini)} – ${corta(fin)}</strong>${actual ? '<div class="mut">Esta semana</div>' : '<div><button class="txt" id="semhoy" style="min-height:32px">Ir a esta semana</button></div>'}</div><button class="ico sec" id="semsig" aria-label="Semana siguiente">${ico('der')}</button></div>
-  <div class="dias" style="margin-top:14px">${dias.map(d => `<a href="#" data-dia="${d}" class="${d === t ? 'hoy' : ''}" aria-label="${larga(d)}"><small>${'LMXJVSD'[dias.indexOf(d)]}</small><span class="num">${X.fecha(d).getDate()}</span>${puntos(sem.filter(w => w.date === d), ev.filter(e => e.fecha === d))}</a>`).join('')}</div></div>
-  ${sem.length ? `<div class="card"><div class="row between nw"><span class="mut">${actual ? 'Esta semana' : 'Hechos en la semana'}</span><span class="num" style="font-size:28px">${n}<span class="mut" style="font-size:18px"> / ${sem.length}</span></span></div><div class="barra" style="margin:12px 0">${sem.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${n === sem.length ? 'Semana completa.' : `Siguiente: <strong style="color:var(--ink)">${esc(sig.title)}</strong>, ${sig.date === t ? 'hoy' : fd(sig.date, {weekday:'long'})}.`}</div></div>` : ''}
+  <div><div class="seg" style="margin-bottom:16px"><button id="vsemana" class="${dv ? '' : 'on'}" aria-pressed="${!dv}">Semana</button><button id="vdia" class="${dv ? 'on' : ''}" aria-pressed="${!!dv}">Día</button></div>
+  <div class="row nw between"><button class="ico sec" id="semant" aria-label="${dv ? 'Día' : 'Semana'} anterior">${ico('izq')}</button><div style="text-align:center"><strong>${dv ? larga(dv) : `${corta(ini)} – ${corta(fin)}`}</strong>${dv === t || (!dv && actual) ? `<div class="mut">${dv ? 'Hoy' : 'Esta semana'}</div>` : `<div><button class="txt" id="semhoy" style="min-height:32px">${dv ? 'Ir a hoy' : 'Ir a esta semana'}</button></div>`}</div><button class="ico sec" id="semsig" aria-label="${dv ? 'Día' : 'Semana'} siguiente">${ico('der')}</button></div>
+  <div class="dias" style="margin-top:14px">${dias.map(d => `<a href="#" data-dia="${d}" class="${d === t ? 'hoy' : ''} ${d === dv ? 'sel' : ''}" ${d === dv ? 'aria-current="date"' : ''} aria-label="Ver ${larga(d).toLowerCase()}"><small>${'LMXJVSD'[dias.indexOf(d)]}</small><span class="num">${X.fecha(d).getDate()}</span>${puntos(sem.filter(w => w.date === d), ev.filter(e => e.fecha === d))}</a>`).join('')}</div></div>
+  ${dv ? diaHtml(dv, sem.filter(w => w.date === dv), ev.filter(e => e.fecha === dv)) + '</div>' : `${sem.length ? `<div class="card"><div class="row between nw"><span class="mut">${actual ? 'Esta semana' : 'Hechos en la semana'}</span><span class="num" style="font-size:28px">${n}<span class="mut" style="font-size:18px"> / ${sem.length}</span></span></div><div class="barra" style="margin:12px 0">${sem.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${n === sem.length ? 'Semana completa.' : `Siguiente: <strong style="color:var(--ink)">${esc(sig.title)}</strong>, ${sig.date === t ? 'hoy' : fd(sig.date, {weekday:'long'})}.`}</div></div>` : ''}
   ${comp ? `<div class="card row nw"><i class="pt c"></i><div class="grow"><h3>${esc(comp.titulo)}</h3><div class="mut">${larga(comp.fecha)}</div></div><div style="text-align:right"><span class="num" style="font-size:28px;color:var(--acc)">${X.diasEntre(t, comp.fecha) || 'Hoy'}</span>${comp.fecha > t ? `<div class="mut">${comp.fecha === X.sumar(t, 1) ? 'día' : 'días'}</div>` : ''}</div></div>` : ''}
   ${avisos.map(e => `<div class="nota"><strong>${esc(e.titulo)}</strong> · ${larga(e.fecha)}${e.notas ? `<div class="pre">${esc(e.notas)}</div>` : ''}</div>`).join('')}
   ${tarde.length ? `<details class="card"><summary style="color:var(--alert)">${plural(tarde.length, 'entreno atrasado', 'entrenos atrasados')} de semanas anteriores</summary>${tarde.map(w => `<div class="mut" style="margin-top:10px">${larga(w.date)}</div>${fila(w)}`).join('')}</details>` : ''}
   <div>${dias.map(d => { const ws = sem.filter(w => w.date === d), es = ev.filter(e => e.fecha === d);
     return `<div class="dia ${d === t ? 'hoy' : ''} ${ws.length || es.length ? '' : 'libre'}" id="d-${d}"><div class="fec"><span class="num">${X.fecha(d).getDate()}</span><small>${fd(d, {weekday:'short'})}</small></div><div class="grow" style="align-self:center">${es.map(e => `<div class="it"><i class="pt ${e.tipo === 'competicion' ? 'c' : 'v'}"></i><div><h3>${esc(e.titulo)}</h3><div class="mut">${e.tipo === 'competicion' ? 'Competición' : 'Aviso'}${e.lugar ? ' · ' + esc(e.lugar) : ''}</div></div></div>`).join('')}${ws.map(w => fila(w)).join('') || (es.length ? '' : '<span class="mut">Sin entreno</span>')}</div>${coach ? `<button class="ico txt" data-crear="${d}" aria-label="Crear entreno el ${larga(d)}" style="align-self:center">${ico('nuevo')}</button>` : ''}</div>`; }).join('')}</div>
-  ${coach && sem.length ? `<button class="sec big" id="copsem">Copiar esta semana a otra</button>` : ''}</div>`;
+  ${coach && sem.length ? `<button class="sec big" id="copsem">Copiar esta semana a otra</button>` : ''}</div>`}`;
+}
+// Vista de un día: el contenido completo de cada entreno, para leerlo de un vistazo
+function diaHtml(d, ws, ev) {
+  return `${ev.length ? `<div>${ev.map(e => evento(e)).join('')}</div>` : ''}
+  ${ws.map(w => { const l = work?.id === w.id ? work.log : L[w.id] || {}; let tipo = null;
+    return `<section class="stack" style="gap:14px"><div><div class="row nw between"><h2>${esc(w.title || 'Entrenamiento')}</h2>${etiqueta(w)}</div>${w.orig ? `<div class="mut" style="margin-top:4px">Movido desde el ${corta(w.orig)}.</div>` : ''}${w.notes ? `<p class="mut pre">${esc(w.notes)}</p>` : ''}</div>
+    <a class="btn big" href="#entreno-${esc(w.id)}">${isCoach() ? 'Abrir entreno' : hecho(w) ? 'Ver lo que hice' : 'Entrenar y apuntar'}</a>
+    ${resumenHtml(w, l)}${w.items.map((it, i) => { const c = it.tipo !== tipo ? `<div class="tipo over ${it.tipo === 'halterofilia' ? 'on' : ''}">${TIPOS[it.tipo]}</div>` : ''; tipo = it.tipo; return c + ejercicioHtml(w, it, i, l, false); }).join('')}</section>`; }).join('')}
+  ${ws.length ? '' : `<div class="card empty">${ev.length ? 'Sin entreno este día.' : 'Día libre: no hay entreno.'}</div>`}
+  ${isCoach() ? `<button class="${ws.length ? 'sec ' : ''}big" data-crear="${d}">Crear entreno este día</button>` : ''}`;
 }
 
 async function copiarSemana(id) {
@@ -251,7 +263,7 @@ async function copiarSemana(id) {
   const rows = dest.a.flatMap(a => ws.map(w => ({id:uid(), titulo:w.title, fecha:X.sumar(w.date, dif), notas:w.notes, items:w.items, atleta_id:a, entrenador_id:me.id})));
   const {error} = await sb.from('entrenamientos').insert(rows);
   if (error) return fail('No se pudo copiar', error);
-  lunesSel = X.lunes(dest.f); toast(plural(rows.length, 'entreno copiado', 'entrenos copiados')); await loadAll();
+  diaVista = null; lunesSel = X.lunes(dest.f); toast(plural(rows.length, 'entreno copiado', 'entrenos copiados')); await loadAll();
 }
 
 /* ---------- UN ENTRENO ---------- */
@@ -490,6 +502,7 @@ claro.addEventListener('change', aplicarTema);
 const linea = () => ({series:'', reps:'', pct:'', kg:''});
 const nuevoItem = tipo => ({id:uid(), tipo, exId:null, refId:null, name:'', rest:'', notes:'', lineas:[linea()]});
 const nuevoDraft = (f, a) => ({edit:null, title:'', date:f || X.hoy(), notes:'', items:[nuevoItem('halterofilia')], athletes:a ? [a] : athletes.length === 1 ? [athletes[0].id] : athletes.some(x => x.id === selAthlete) ? [selAthlete] : []});
+const nuevoEnBib = it => !!it.name.trim() && !buscaEj(it.name);
 const guardaDraft = () => store.set('vch-borrador2', draft);
 const previa = (it, li) => { const a = draft.athletes.length === 1 && draft.athletes[0]; if (num(li.kg) != null || num(li.pct) == null) return ''; if (!it.refId) return '';
   if (!a) return ''; const mx = maxDe(a)(it.refId); return mx ? `${fmt(num(li.pct))} % = ${fmt(X.kilos(li, mx, paso(a)))} kg para ${nombreDe(atleta(a))}` : ''; };
@@ -504,7 +517,7 @@ function renderEditor(id) {
   ${d.items.map((it, i) => { const h = it.tipo === 'halterofilia';
     return `<div class="card"><div class="row nw between"><span class="over ${h ? 'on' : ''}">Ejercicio ${i + 1}</span><div class="row nw" style="gap:0">${i ? `<button class="ico txt" data-up="${i}" aria-label="Subir">${ico('arriba')}</button>` : ''}<button class="ico txt" data-rm="${i}" aria-label="Quitar ejercicio ${i + 1}">${ico('x')}</button></div></div>
     <div class="seg">${Object.entries(TIPOS).map(([k, n]) => `<button data-tipo="${k}" data-i="${i}" class="${it.tipo === k ? 'on' : ''}" aria-pressed="${it.tipo === k}">${n}</button>`).join('')}</div>
-    <label for="i-name-${i}">Ejercicio</label><input id="i-name-${i}" data-k="name" data-i="${i}" list="exlist" autocomplete="off" value="${esc(it.name)}" placeholder="Escribe o elige de la biblioteca">
+    <label for="i-name-${i}">Ejercicio</label><input id="i-name-${i}" data-k="name" data-i="${i}" list="exlist" autocomplete="off" value="${esc(it.name)}" placeholder="Escribe o elige de la biblioteca"><button class="txt ${nuevoEnBib(it) ? '' : 'hidden'}" id="nb-${i}" data-bib="${i}">+ Guardar en la biblioteca</button>
     ${h && mig() ? `<label for="i-refId-${i}">Porcentaje sobre el máximo de</label><select id="i-refId-${i}" data-k="refId" data-i="${i}">${opcionesEj(it.refId, E.length ? 'Elige…' : 'Aún no hay ejercicios en la biblioteca')}</select>` : ''}
     <div class="eg ${h ? '' : 't'}" style="margin-top:14px"><span>Series</span><span>Reps</span>${h ? '<span>%</span><span>o kg fijos</span>' : '<span>Kg (opcional)</span>'}<span></span></div>
     ${it.lineas.map((li, j) => `<div class="eg ${h ? '' : 't'}">${(h ? ['series','reps','pct','kg'] : ['series','reps','kg']).map(k => `<input id="l-${i}-${j}-${k}" data-l="${k}" data-i="${i}" data-j="${j}" inputmode="${k === 'reps' ? 'text' : k === 'series' ? 'numeric' : 'decimal'}" autocomplete="off" value="${esc(li[k])}" aria-label="${{series:'Series', reps:'Repeticiones', pct:'Porcentaje', kg:'Kilos'}[k]}, línea ${j + 1}">`).join('')}${it.lineas.length > 1 ? `<button data-rml="${j}" data-i="${i}" aria-label="Quitar línea ${j + 1}">${ico('x')}</button>` : '<span></span>'}</div>${h ? `<div class="pv" id="pv-${i}-${j}">${esc(previa(it, li))}</div>` : ''}`).join('')}
@@ -537,7 +550,7 @@ async function guardarEntreno(btn) {
   btn.disabled = false;
   if (error) return fail('No se pudo guardar', error);
   const n = d.athletes.length; toast(d.edit ? 'Cambios guardados' : n > 1 ? `Enviado a ${n} atletas` : 'Entreno enviado');
-  lunesSel = X.lunes(base.fecha); await loadAll(); salirEditor(n === 1 ? d.athletes[0] : null);
+  if (diaVista) diaVista = base.fecha; lunesSel = X.lunes(base.fecha); await loadAll(); salirEditor(n === 1 ? d.athletes[0] : null);
 }
 
 /* ---------- BIBLIOTECA ---------- */
@@ -553,10 +566,10 @@ function renderLib() {
   <div><input id="eq" type="search" placeholder="Buscar ejercicio o grupo" aria-label="Buscar" value="${esc(q)}"><div class="seg" style="margin-top:10px">${[['','Todos'],...Object.entries(TIPOS)].map(([k, n]) => `<button data-qtipo="${k}" class="${k === qTipo ? 'on' : ''}" aria-pressed="${k === qTipo}">${n}</button>`).join('')}</div></div>
   <div>${list.map(e => `<div class="lib"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${[TIPOS[e.tipo], e.group, e.base && ejer(e.base) && '% de ' + ejer(e.base).name].filter(Boolean).map(esc).join(' · ')}</div>${e.desc ? `<div class="mut pre">${esc(e.desc)}</div>` : ''}</div>${puede ? `<button class="txt" data-editex="${esc(e.id)}">Editar</button>` : ''}</div>`).join('') || `<p class="empty">${E.length ? 'Ningún ejercicio coincide.' : puede ? 'La biblioteca está vacía. Importa tu lista o añade ejercicios uno a uno.' : 'Tu entrenador todavía no ha cargado ejercicios.'}</p>`}</div></div>`;
 }
-async function editarEj(e) {
+async function editarEj(e, ini) { // ini: nombre y tipo ya escritos en un entreno
   const otros = E.filter(x => x.id !== e?.id);
-  const p = formulario(`<h2>${e ? 'Editar ejercicio' : 'Nuevo ejercicio'}</h2><label for="x-n">Nombre</label><input id="x-n" maxlength="120" value="${esc(e?.name)}">
-    ${mig() ? `<label for="x-t">Tipo</label><select id="x-t"><option value="">Sin tipo</option>${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}" ${e?.tipo === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
+  const p = formulario(`<h2>${e ? 'Editar ejercicio' : 'Nuevo ejercicio'}</h2><label for="x-n">Nombre</label><input id="x-n" maxlength="120" value="${esc((e || ini)?.name)}">
+    ${mig() ? `<label for="x-t">Tipo</label><select id="x-t"><option value="">Sin tipo</option>${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}" ${(e || ini)?.tipo === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
     <label for="x-g">Grupo</label><input id="x-g" maxlength="80" value="${esc(e?.group)}" placeholder="Opcional"><label for="x-d">Descripción</label><textarea id="x-d" placeholder="Cómo se hace. Opcional">${esc(e?.desc)}</textarea>
     ${mig() ? `<label for="x-b">El porcentaje sale del máximo de</label><select id="x-b"><option value="">Este mismo ejercicio</option>${otros.map(o => `<option value="${esc(o.id)}" ${e?.base === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : ''}
     ${e ? '<p><button class="del" data-dlg="borrar">Borrar ejercicio</button></p>' : ''}`, 'Guardar', g => !g('x-n') ? 'Ponle un nombre' : otros.some(o => o.name.toLowerCase() === g('x-n').toLowerCase()) ? 'Ya hay uno con ese nombre' : '');
@@ -572,7 +585,7 @@ async function editarEj(e) {
   const row = {nombre:v('x-n'), grupo:v('x-g'), descripcion:v('x-d'), ...(mig() ? {tipo:v('x-t') || null, base_id:v('x-b') || null} : {})};
   const {error} = e ? await sb.from('ejercicios').update(row).eq('id', e.id) : await sb.from('ejercicios').insert({...row, entrenador_id:duenoBiblioteca()});
   if (error) return fail('No se pudo guardar', error);
-  toast('Guardado'); await loadAll();
+  toast('Guardado en la biblioteca'); await loadAll(); return row.nombre;
 }
 function revisarImp(txt) {
   const vistos = new Set(E.map(e => e.name.toLowerCase())); importar = {txt, rows:[], rep:0};
@@ -623,7 +636,8 @@ app.addEventListener('submit', async e => {
   }
 });
 
-const moverSemana = n => { lunesSel = X.sumar(lunesSel, 7 * n); render(); };
+const moverSemana = n => { if (diaVista) diaVista = X.sumar(diaVista, n); else lunesSel = X.sumar(lunesSel, 7 * n); render(); };
+const verDia = d => { diaVista = d; render(); };
 const moverMes = n => { const [y, m] = mesSel.split('-').map(Number); mesSel = X.iso(new Date(y, m - 1 + n, 1)).slice(0, 7); diaSel = mesSel === X.hoy().slice(0, 7) ? X.hoy() : mesSel + '-01'; render(); };
 const CLIC = {
   salir:() => sb.auth.signOut(), reint:() => onSession(session), swmode:() => { authMode = authMode === 'in' ? 'up' : 'in'; render(); },
@@ -631,13 +645,13 @@ const CLIC = {
   async copycode() { try { await navigator.clipboard.writeText(me.codigo); toast('Código copiado'); } catch (_) { toast('Tu código es ' + me.codigo); } },
   async newcode() { if (!await seguro('¿Cambiar el código? El anterior dejará de servir; los atletas ya conectados siguen contigo.', 'Cambiar')) return; const {data, error} = await sb.rpc('cambiar_codigo'); if (error) return fail('No se pudo cambiar', error); me.codigo = data; render(); },
   async rmath(t) { const id = t.dataset.id; if (!await seguro(`¿Desconectar a ${esc(nombreDe(atleta(id)))}?`, 'Desconectar')) return; const {error} = await sb.rpc('quitar_atleta', {p_atleta:id}); if (error) return fail('No se pudo', error); toast('Desconectado'); selAthlete = null; store.del('vch-atleta'); await loadAll(); ir('atletas'); },
-  semant:() => moverSemana(-1), semsig:() => moverSemana(1), semhoy:() => { lunesSel = X.lunes(X.hoy()); render(); }, mesant:() => moverMes(-1), messig:() => moverMes(1),
+  semant:() => moverSemana(-1), semsig:() => moverSemana(1), semhoy:() => { lunesSel = X.lunes(X.hoy()); if (diaVista) diaVista = X.hoy(); render(); }, vsemana:() => verDia(null), vdia:() => verDia(X.lunes(X.hoy()) === lunesSel ? X.hoy() : lunesSel), mesant:() => moverMes(-1), messig:() => moverMes(1),
   copsem:() => copiarSemana(ruta().id), nuevoev:crearEvento, nuevamarca:() => crearMarca(isCoach() ? ruta().id : me.id), marcavolver:() => { marcaSel = null; render(); },
   save:(t, w) => guardar(w, false), done:(t, w) => guardar(w, true), undone:(t, w) => { const l = clone(work.log); l.done = false; l.doneAt = null; return saveLog(w.id, l, 'Marcado como pendiente'); },
   async mover(t, w) {
     const v = await formulario(`<h2>Cambiar de día</h2><p class="mut">${esc(nombreDe(trainer) || 'Tu entrenador')} verá el cambio.</p><label for="mv-f">Nuevo día</label><input type="date" id="mv-f" value="${w.date}">`, 'Mover', g => g('mv-f') ? '' : 'Elige el día'); if (!v || v('mv-f') === w.date) return;
     const {error} = await sb.rpc('mover_entreno', {p_id:w.id, p_fecha:v('mv-f')}); if (error) return fail('No se pudo mover', error);
-    lunesSel = X.lunes(v('mv-f')); toast('Movido al ' + larga(v('mv-f')).toLowerCase()); await loadAll();
+    if (diaVista) diaVista = v('mv-f'); lunesSel = X.lunes(v('mv-f')); toast('Movido al ' + larga(v('mv-f')).toLowerCase()); await loadAll();
   },
   savew:t => guardarEntreno(t), cancelw:() => salirEditor(draft?.athletes.length === 1 && draft.athletes[0]),
   async delw() {
@@ -657,7 +671,7 @@ app.addEventListener('click', async e => {
   const t = e.target.closest('button,[data-dia],[data-ponmax]'); if (!t) return;
   const D = t.dataset, w = ruta().v === 'entreno' ? W.find(x => x.id === ruta().id) : null;
   if (CLIC[t.id]) { if (t.disabled) return; return CLIC[t.id](t, w); }
-  if (D.dia) { e.preventDefault(); $('#d-' + D.dia)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center'}); return; }
+  if (D.dia) { e.preventDefault(); return verDia(D.dia); }
   if (D.ponmax) { marcaSel = D.ponmax; return; }
   if (D.cal) { diaSel = D.cal; mesSel = diaSel.slice(0, 7); return render(); }
   if (D.crear) { const a = ruta().v === 'atleta' ? ruta().id : calAtleta; draft = nuevoDraft(D.crear, a); guardaDraft(); return ir('nuevo'); }
@@ -679,6 +693,7 @@ app.addEventListener('click', async e => {
   // editor
   if (draft) {
     const i = +D.i;
+    if (D.bib) { const it = draft.items[+D.bib], n = await editarEj(null, it); if (n && draft) { it.name = n; elegirEj(it); guardaDraft(); render(); } return; }
     if (D.additem) { draft.items.push(nuevoItem(D.additem)); guardaDraft(); render(); return $('#i-name-' + (draft.items.length - 1))?.focus(); }
     if (D.rm) { draft.items.splice(+D.rm, 1); if (!draft.items.length) draft.items.push(nuevoItem('halterofilia')); }
     else if (D.up) { const k = +D.up; [draft.items[k - 1], draft.items[k]] = [draft.items[k], draft.items[k - 1]]; }
@@ -706,6 +721,7 @@ app.addEventListener('input', e => {
   else if (D.l) draft.items[D.i].lineas[D.j][D.l] = t.value;
   else return;
   guardaDraft();
+  draft.items.forEach((it, i) => $('#nb-' + i)?.classList.toggle('hidden', !nuevoEnBib(it)));
   draft.items.forEach((it, i) => it.lineas.forEach((li, j) => { const s = $(`#pv-${i}-${j}`); if (s) s.textContent = previa(it, li); }));
 });
 app.addEventListener('change', async e => {
@@ -727,7 +743,11 @@ app.addEventListener('change', async e => {
 });
 app.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('label.btn')) { e.preventDefault(); e.target.click(); } });
 let rutaAnt = location.hash;
-addEventListener('hashchange', () => { dlgFin?.(null); if (!/marcas/.test(location.hash)) marcaSel = null; else if (/marcas/.test(rutaAnt)) marcaSel = null; rutaAnt = location.hash; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { dlgFin?.(null); if (!/marcas/.test(location.hash)) marcaSel = null; else if (/marcas/.test(rutaAnt)) marcaSel = null; 
+  // La vista de día se mantiene al volver de un entreno; desde otra sección se empieza por la semana
+  if (/^#?(semana|atleta-.*)?$/.test(location.hash) && !/^#(entreno|editar|nuevo)/.test(rutaAnt)) diaVista = null;
+  rutaAnt = location.hash; render(); scrollTo(0, 0); });
+$('#nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.hash === '#semana' && ruta().v === 'semana') { e.preventDefault(); verDia(null); scrollTo(0, 0); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me && loaded) loadAll(); });
 
 /* ---------- INSTALAR Y ARRANCAR ---------- */
