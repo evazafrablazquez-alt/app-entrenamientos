@@ -99,7 +99,7 @@ async function loadAll() {
   M = m.data.map(fromM);
   V = v.data.map(fromV).sort((x, y) => x.fecha < y.fecha ? -1 : 1);
   athletes = a.data.sort((x, y) => nombreDe(x).localeCompare(nombreDe(y), 'es'));
-  listaEj(); loaded = true; render();
+  listaEj(); loaded = true; render(); revisarAvisos();
 }
 const listaEj = () => { $('#exlist').innerHTML = E.map(x => `<option value="${esc(x.name)}">`).join(''); };
 
@@ -228,6 +228,7 @@ function renderSemana(id) {
   const h = new Date().getHours();
   app.innerHTML = `<div class="stack">
   ${coach ? cabAtleta(id, 'semana') : `<div class="row nw between" style="align-items:flex-start"><div><div class="over">${larga(t)}</div><h1 style="margin-top:6px">${h < 6 || h >= 21 ? 'Buenas noches' : h < 14 ? 'Buenos días' : 'Buenas tardes'}, <em>${esc(me.nombre.split(' ')[0])}</em></h1></div><a href="#perfil" aria-label="Tu perfil">${avatar(me)}</a></div>`}
+  ${coach ? '' : avisosHtml(true)}
   <div><div class="seg" style="margin-bottom:16px"><button id="vsemana" class="${dv ? '' : 'on'}" aria-pressed="${!dv}">Semana</button><button id="vdia" class="${dv ? 'on' : ''}" aria-pressed="${!!dv}">Día</button></div>
   <div class="row nw between"><button class="ico sec" id="semant" aria-label="${dv ? 'Día' : 'Semana'} anterior">${ico('izq')}</button><div style="text-align:center"><strong>${dv ? larga(dv) : `${corta(ini)} – ${corta(fin)}`}</strong>${dv === t || (!dv && actual) ? `<div class="mut">${dv ? 'Hoy' : 'Esta semana'}</div>` : `<div><button class="txt" id="semhoy" style="min-height:32px">${dv ? 'Ir a hoy' : 'Ir a esta semana'}</button></div>`}</div><button class="ico sec" id="semsig" aria-label="${dv ? 'Día' : 'Semana'} siguiente">${ico('der')}</button></div>
   <div class="dias" style="margin-top:14px">${dias.map(d => `<a href="#" data-dia="${d}" class="${d === t ? 'hoy' : ''} ${d === dv ? 'sel' : ''}" ${d === dv ? 'aria-current="date"' : ''} aria-label="Ver ${larga(d).toLowerCase()}"><small>${'LMXJVSD'[dias.indexOf(d)]}</small><span class="num">${X.fecha(d).getDate()}</span>${puntos(sem.filter(w => w.date === d), ev.filter(e => e.fecha === d))}</a>`).join('')}</div></div>
@@ -473,6 +474,7 @@ function renderPerfil() {
   <form id="namef"><label for="p-name" style="margin-top:0">Nombre</label><div class="row nw"><input data-libre id="p-name" value="${esc(me.nombre)}" maxlength="60" required><button type="submit">Guardar</button></div></form>
   <div><div class="lab" style="margin-top:0">Apariencia</div><div class="seg">${[['auto','Auto'],['dia','Día'],['noche','Noche']].map(([k, n]) => `<button data-tema="${k}" class="${k === tema ? 'on' : ''}" aria-pressed="${k === tema}">${n}</button>`).join('')}</div></div>
   ${mig() && !isCoach() ? `<div><div class="lab" style="margin-top:0">Redondeo de los kilos</div><div class="seg">${[0.5, 1, 2.5, 5].map(k => `<button data-redondeo="${k}" class="${k === paso(me.id) ? 'on' : ''}" aria-pressed="${k === paso(me.id)}">${fmt(k)} kg</button>`).join('')}</div></div>` : ''}
+  ${avisosHtml()}
   <div class="card"><div class="mut">Email</div><div style="overflow-wrap:anywhere">${esc(me.email)}</div>${isCoach() ? '' : `<div class="mut" style="margin-top:12px">Entrenador</div><div class="row nw">${avatar(trainer)}${esc(nombreDe(trainer) || '—')}</div>`}</div>
   <div class="row"><button id="install" class="${installEvt ? '' : 'hidden'}">Instalar app</button><button class="sec" id="salir">Salir</button></div></div>`;
 }
@@ -494,6 +496,63 @@ async function ponerFoto(path) {
   me.foto = path; if (vieja) await sb.storage.from('fotos').remove([vieja]);
   toast(path ? 'Foto guardada' : 'Foto quitada'); render();
 }
+/* ---------- AVISOS EN EL MÓVIL ---------- */
+// avi.estado: '' (no disponible o sin comprobar), 'instalar' (iPhone sin la app en la pantalla de inicio), 'bloqueado', 'no', 'si'
+let avi = {estado:'', ocupado:false};
+const enIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const instalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const hayPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const registro = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('la app no ha terminado de cargar; ciérrala y vuelve a abrirla')), 8000))]);
+const suscripcion = async () => hayPush() ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null; // sin esperar: si aún no hay registro, no hay suscripción
+function avisosHtml(portada) {
+  if (isCoach() || !avi.estado || (portada && (store.get('vch-avisos-luego') || !['no', 'instalar'].includes(avi.estado)))) return '';
+  const b = (id, t, c = '') => `<button id="${id}" class="${c}" ${avi.ocupado ? 'disabled' : ''}>${t}</button>`;
+  const [t, x] = {
+    si:['Este móvil te avisa cuando tienes un entrenamiento nuevo.', b('avistest', 'Enviar una prueba', 'sec') + b('avisoff', 'Desactivar', 'txt')],
+    no:['Recibe una notificación cuando te publiquen un entrenamiento, aunque la app esté cerrada.', b('avison', avi.ocupado ? 'Activando…' : 'Activar avisos')],
+    bloqueado:['Las notificaciones de esta app están bloqueadas. Permítelas en los ajustes del móvil y vuelve aquí.', ''],
+    instalar:['En iPhone solo funcionan con la app en la pantalla de inicio. En Safari, pulsa Compartir, elige «Añadir a pantalla de inicio» y ábrela desde ese icono.', '']}[avi.estado];
+  return `<div class="card" id="avisos"><h3>Avisos de entrenos nuevos</h3><p class="mut">${t}</p>${x || portada ? `<div class="row">${x}${portada ? b('avisluego', 'Ahora no', 'txt') : ''}</div>` : ''}</div>`;
+}
+const ponAvisos = (estado, ocupado = false) => { const k = avi.estado + avi.ocupado; avi = {estado, ocupado}; if (k !== estado + ocupado && loaded && ['perfil', 'semana'].includes(ruta().v)) render(); };
+async function revisarAvisos() {
+  if (!me || isCoach() || avi.ocupado) return;
+  const yo = me.id;
+  try {
+    const s = await suscripcion(), {data, error} = await sb.from('avisos_dispositivos').select('endpoint').eq('endpoint', s?.endpoint || '').maybeSingle();
+    if (me?.id !== yo || avi.ocupado) return;
+    if (error) return ponAvisos(''); // falta la migración 004 o no hay conexión
+    if (!hayPush()) return ponAvisos(enIOS && !instalada() ? 'instalar' : '');
+    if (Notification.permission === 'denied') return ponAvisos('bloqueado');
+    if (data) return ponAvisos('si');
+    // El móvil puede renovar su dirección por su cuenta: si estaban activados, se vuelve a apuntar solo
+    if (store.get('vch-avisos') === yo && Notification.permission === 'granted') { await apuntarMovil(); return ponAvisos('si'); }
+    ponAvisos('no');
+  } catch (_) { if (me?.id === yo && !avi.ocupado) ponAvisos(hayPush() && Notification.permission !== 'denied' ? 'no' : ''); }
+}
+async function apuntarMovil() {
+  const r = await fetch(cfg.SUPABASE_URL + '/functions/v1/avisos'); if (!r.ok) throw new Error('el servidor de avisos no responde');
+  const {clave} = await r.json(), pm = (await registro()).pushManager, opc = {userVisibleOnly:true, applicationServerKey:Uint8Array.from(atob(clave.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))};
+  const s = await pm.subscribe(opc).catch(async e => { const v = await pm.getSubscription(); if (!v) throw e; await v.unsubscribe(); return pm.subscribe(opc); });
+  const {endpoint, keys} = s.toJSON(), {error} = await sb.rpc('avisos_activar', {p_endpoint:endpoint, p_p256dh:keys.p256dh, p_auth:keys.auth});
+  if (error) throw error;
+  store.set('vch-avisos', me.id);
+}
+async function activarAvisos() {
+  const permiso = await Notification.requestPermission(); // lo primero: el móvil solo lo permite justo al pulsar
+  if (permiso !== 'granted') { toast('No has dado permiso para las notificaciones'); return ponAvisos(permiso === 'denied' ? 'bloqueado' : 'no'); }
+  ponAvisos('no', true);
+  try { await apuntarMovil(); } catch (e) { ponAvisos('no'); return fail('No se pudieron activar', e); }
+  ponAvisos('si'); return probarAvisos();
+}
+async function probarAvisos() { const {error} = await sb.rpc('avisos_probar'); if (error) return fail('No se pudo enviar la prueba', error); toast('Te llegará un aviso de prueba en unos segundos'); }
+async function soltarMovil() { // al salir o desactivar, este móvil deja de recibir los avisos de esta persona
+  store.del('vch-avisos'); avi = {estado:'', ocupado:false};
+  const s = await suscripcion().catch(() => null); if (!s) return;
+  await Promise.race([Promise.allSettled([sb.rpc('avisos_desactivar', {p_endpoint:s.endpoint}), s.unsubscribe()]), new Promise(r => setTimeout(r, 4000))]); // sin conexión no se queda esperando
+}
+async function quitarAvisos() { await soltarMovil(); store.set('vch-avisos-luego', 1); toast('Avisos desactivados'); await revisarAvisos(); }
+
 const claro = matchMedia('(prefers-color-scheme: light)');
 function aplicarTema() { const t = store.get('vch-tema'), dia = t === 'dia' || (t !== 'noche' && claro.matches); document.documentElement.dataset.tema = dia ? 'dia' : 'noche'; $('meta[name=theme-color]').content = dia ? '#F4F1EA' : '#111114'; }
 claro.addEventListener('change', aplicarTema);
@@ -640,7 +699,7 @@ const moverSemana = n => { if (diaVista) diaVista = X.sumar(diaVista, n); else l
 const verDia = d => { diaVista = d; render(); };
 const moverMes = n => { const [y, m] = mesSel.split('-').map(Number); mesSel = X.iso(new Date(y, m - 1 + n, 1)).slice(0, 7); diaSel = mesSel === X.hoy().slice(0, 7) ? X.hoy() : mesSel + '-01'; render(); };
 const CLIC = {
-  salir:() => sb.auth.signOut(), reint:() => onSession(session), swmode:() => { authMode = authMode === 'in' ? 'up' : 'in'; render(); },
+  salir:async () => { await soltarMovil(); sb.auth.signOut(); }, avison:activarAvisos, avisoff:quitarAvisos, avistest:probarAvisos, avisluego:() => { store.set('vch-avisos-luego', 1); render(); }, reint:() => onSession(session), swmode:() => { authMode = authMode === 'in' ? 'up' : 'in'; render(); },
   async forgot() { const email = $('#a-email').value.trim(); if (!email) return toast('Escribe primero tu email'); const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo:location.origin + location.pathname}); toast(error ? error.message : 'Te hemos enviado un email para volver a entrar'); },
   async copycode() { try { await navigator.clipboard.writeText(me.codigo); toast('Código copiado'); } catch (_) { toast('Tu código es ' + me.codigo); } },
   async newcode() { if (!await seguro('¿Cambiar el código? El anterior dejará de servir; los atletas ya conectados siguen contigo.', 'Cambiar')) return; const {data, error} = await sb.rpc('cambiar_codigo'); if (error) return fail('No se pudo cambiar', error); me.codigo = data; render(); },
@@ -754,6 +813,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (loaded && ruta().v === 'perfil') render(); });
 if ('serviceWorker' in navigator && !window.VCH_DEMO) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+// Al tocar un aviso con la app ya abierta: se cargan los datos nuevos y se va al entreno
+navigator.serviceWorker?.addEventListener('message', async e => { if (!/^#(semana|entreno-[\w-]+)$/.test(e.data?.abrir || '') || !me) return; await loadAll(); ir(e.data.abrir.slice(1)); });
 draft = store.get('vch-borrador2'); store.del('vch-borrador');
 
 async function onSession(s) {
