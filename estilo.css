@@ -101,7 +101,8 @@ details summary{cursor:pointer;color:var(--acc);font-size:13px;min-height:32px;p
 .eg.t{grid-template-columns:repeat(3,minmax(0,1fr)) 36px}
 .eg input{padding:8px 4px;text-align:center}.eg span{font-size:12px;color:var(--mut);text-align:center}
 .eg button{width:36px;padding:0;border-color:transparent;background:none;color:var(--mut)}
-.pv{font-size:13px;color:var(--acc);min-height:20px;margin:2px 0 6px;text-align:center}
+.pv{font-size:13px;color:var(--acc);min-height:20px;margin:2px 0 6px;flex:1}
+.pie{display:flex;align-items:center;gap:10px}.sig{display:none;margin:6px 42px 8px auto;gap:4px;align-items:center;white-space:nowrap}.linea.activa .sig{display:inline-flex}
 
 /* Calendario */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
