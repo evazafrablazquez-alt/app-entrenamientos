@@ -105,6 +105,13 @@ function superados(items, log, maxDe) {
 /* ---- Importar ejercicios ---- */
 const plano = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const tipoDe = s => { const p = plano(s); return /^halterofilia$|^weightlifting$/.test(p) ? 'halterofilia' : /^hipertrofia$|^musculacion$/.test(p) ? 'hipertrofia' : null; };
+// Ejercicios cuyas palabras empiezan por lo escrito ("arr col" encuentra Arrancada colgante); primero los que empiezan igual y los del mismo tipo.
+function sugerir(E, texto, tipo) {
+  const q = plano(texto).replace(/\s+/g, ' '), ps = q.split(' ');
+  if (!q) return [];
+  const rango = e => (plano(e.name).startsWith(q) ? 0 : 2) + (e.tipo === tipo ? 0 : 1);
+  return E.filter(e => { const w = plano(e.name).split(/[^\p{L}\p{N}]+/u); return ps.every(p => w.some(x => x.startsWith(p))); }).sort((a, b) => rango(a) - rango(b));
+}
 const COLS = {nombre: 'nombre', ejercicio: 'nombre', name: 'nombre', tipo: 'tipo', grupo: 'grupo', 'grupo muscular': 'grupo', musculo: 'grupo', categoria: 'grupo', descripcion: 'descripcion', notas: 'descripcion', maximo: 'referencia', referencia: 'referencia', 'maximo de': 'referencia', '% de': 'referencia'};
 function celdas(text) {
   text = String(text).replace(/^\ufeff/, '');
@@ -143,6 +150,6 @@ function parseCSV(text) {
 // Excel en español guarda los CSV en Windows-1252; si no es UTF-8 válido, se lee así para no romper tildes y eñes.
 const texto = buf => { try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch (_) { return new TextDecoder('windows-1252').decode(buf); } };
 
-const api = {iso, hoy, fecha, sumar, lunes, diasEntre, num, fmt, repsNum, redondear, normItem, marcasDe, maximo, kilos, registroDe, resumen, ultimaVez, superados, parseCSV, texto};
+const api = {iso, hoy, fecha, sumar, lunes, diasEntre, num, fmt, repsNum, redondear, normItem, marcasDe, maximo, kilos, registroDe, resumen, ultimaVez, superados, parseCSV, sugerir, texto};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -127,3 +127,5 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px s
 nav a{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;color:var(--mut);text-decoration:none;font-size:11px;font-weight:600}
 nav a.on{color:var(--acc)}nav svg{width:22px;height:22px}
 svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.busca{position:relative}.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;background:var(--surface);border:1px solid var(--edge);border-radius:12px;max-height:264px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.sug button{display:block;width:100%;height:auto;min-height:48px;padding:8px 14px;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left}.sug button:last-child{border-bottom:0}.sug strong,.sug span{display:block}.sug strong{font-size:15px}.sug span{font-size:13px;font-weight:400}.sug [aria-selected=true],.sug button:active{background:var(--soft)}

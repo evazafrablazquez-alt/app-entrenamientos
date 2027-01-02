@@ -99,9 +99,8 @@ async function loadAll() {
   M = m.data.map(fromM);
   V = v.data.map(fromV).sort((x, y) => x.fecha < y.fecha ? -1 : 1);
   athletes = a.data.sort((x, y) => nombreDe(x).localeCompare(nombreDe(y), 'es'));
-  listaEj(); loaded = true; render();
+  loaded = true; render();
 }
-const listaEj = () => { $('#exlist').innerHTML = E.map(x => `<option value="${esc(x.name)}">`).join(''); };
 
 async function saveLog(id, l, okMsg) {
   const row = {entrenamiento_id:id, hecho:!!l.done, hecho_at:l.doneAt || null, esfuerzo:l.rpe || '', comentario:l.comment || '', items:l.items || [], videos:l.videos || [], updated_at:new Date().toISOString()};
@@ -504,20 +503,22 @@ const nuevoItem = tipo => ({id:uid(), tipo, exId:null, refId:null, name:'', rest
 const nuevoDraft = (f, a) => ({edit:null, title:'', date:f || X.hoy(), notes:'', items:[nuevoItem('halterofilia')], athletes:a ? [a] : athletes.length === 1 ? [athletes[0].id] : athletes.some(x => x.id === selAthlete) ? [selAthlete] : []});
 const nuevoEnBib = it => !!it.name.trim() && !buscaEj(it.name);
 const guardaDraft = () => store.set('vch-borrador2', draft);
-const previa = (it, li) => { const a = draft.athletes.length === 1 && draft.athletes[0]; if (num(li.kg) != null || num(li.pct) == null) return ''; if (!it.refId) return '';
-  if (!a) return ''; const mx = maxDe(a)(it.refId); return mx ? `${fmt(num(li.pct))} % = ${fmt(X.kilos(li, mx, paso(a)))} kg para ${nombreDe(atleta(a))}` : ''; };
+const previa = (it, li) => { const as = draft.athletes; if (num(li.kg) != null || num(li.pct) == null || !it.refId || !as.length) return '';
+  const k = a => { const mx = maxDe(a)(it.refId); return mx ? fmt(X.kilos(li, mx, paso(a))) + ' kg' : ''; };
+  if (as.length === 1) return k(as[0]) && `${fmt(num(li.pct))} % = ${k(as[0])} para ${nombreDe(atleta(as[0]))}`;
+  return as.some(k) ? as.map(a => `${nombreDe(atleta(a))}: ${k(a) || 'sin máximo'}`).join(' · ') : ''; };
 function renderEditor(id) {
   if (!athletes.length) { app.innerHTML = '<div class="card empty">Primero conecta a algún atleta: pásale tu código desde <a href="#atletas">Atletas</a>.</div>'; return; }
   if (id && draft?.edit !== id) { const w = W.find(x => x.id === id); if (!w) return ir('atletas'); draft = {edit:id, title:w.title, date:w.date, fechaAntes:w.date, notes:w.notes, items:w.items.length ? clone(w.items) : [nuevoItem('halterofilia')], athletes:[w.athlete]}; }
   if (!id && (!draft || draft.edit)) draft = nuevoDraft();
   const d = draft;
   app.innerHTML = `<div class="stack"><h1>${id ? 'Editar entreno' : 'Nuevo <em>entreno</em>'}</h1>
-  <div>${id ? `<p class="mut">Para ${esc(nombreDe(atleta(d.athletes[0])))}</p>` : athletes.length > 1 ? `<div class="lab">Para</div><div class="row">${athletes.map(a => `<label class="chk" style="margin-right:12px"><input type="checkbox" data-pick="${esc(a.id)}" ${d.athletes.includes(a.id) ? 'checked' : ''}>${esc(nombreDe(a))}</label>`).join('')}</div>` : `<p class="mut">Para ${esc(nombreDe(athletes[0]))}</p>`}
+  <div>${id ? `<p class="mut">Para ${esc(nombreDe(atleta(d.athletes[0])))}</p>` : athletes.length > 1 ? `<div class="lab">Para</div><div class="row"><label class="chk" style="margin-right:12px"><input type="checkbox" id="picktodos" ${d.athletes.length === athletes.length ? 'checked' : ''}>Todos</label>${athletes.map(a => `<label class="chk" style="margin-right:12px"><input type="checkbox" data-pick="${esc(a.id)}" ${d.athletes.includes(a.id) ? 'checked' : ''}>${esc(nombreDe(a))}</label>`).join('')}</div><p class="mut" style="margin-bottom:0">Cada atleta recibe su copia, con los kilos según sus máximos.</p>` : `<p class="mut">Para ${esc(nombreDe(athletes[0]))}</p>`}
   <label for="e-title">Título</label><input id="e-title" value="${esc(d.title)}" placeholder="Ej. Arrancada y espalda"><label for="e-date">Fecha</label><input id="e-date" type="date" value="${esc(d.date)}"><label for="e-notes">Indicaciones generales</label><textarea id="e-notes" placeholder="Calentamiento, objetivo de la sesión…">${esc(d.notes)}</textarea></div>
   ${d.items.map((it, i) => { const h = it.tipo === 'halterofilia';
     return `<div class="card"><div class="row nw between"><span class="over ${h ? 'on' : ''}">Ejercicio ${i + 1}</span><div class="row nw" style="gap:0">${i ? `<button class="ico txt" data-up="${i}" aria-label="Subir">${ico('arriba')}</button>` : ''}<button class="ico txt" data-rm="${i}" aria-label="Quitar ejercicio ${i + 1}">${ico('x')}</button></div></div>
     <div class="seg">${Object.entries(TIPOS).map(([k, n]) => `<button data-tipo="${k}" data-i="${i}" class="${it.tipo === k ? 'on' : ''}" aria-pressed="${it.tipo === k}">${n}</button>`).join('')}</div>
-    <label for="i-name-${i}">Ejercicio</label><input id="i-name-${i}" data-k="name" data-i="${i}" list="exlist" autocomplete="off" value="${esc(it.name)}" placeholder="Escribe o elige de la biblioteca"><button class="txt ${nuevoEnBib(it) ? '' : 'hidden'}" id="nb-${i}" data-bib="${i}">+ Guardar en la biblioteca</button>
+    <label for="i-name-${i}">Ejercicio</label><div class="busca"><input id="i-name-${i}" data-k="name" data-i="${i}" role="combobox" aria-expanded="false" aria-controls="sug-${i}" aria-autocomplete="list" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(it.name)}" placeholder="Escribe las primeras letras"><div class="sug hidden" id="sug-${i}" role="listbox" aria-label="Ejercicios de la biblioteca"></div></div><button class="txt ${nuevoEnBib(it) ? '' : 'hidden'}" id="nb-${i}" data-bib="${i}">+ Guardar en la biblioteca</button>
     ${h && mig() ? `<label for="i-refId-${i}">Porcentaje sobre el máximo de</label><select id="i-refId-${i}" data-k="refId" data-i="${i}">${opcionesEj(it.refId, E.length ? 'Elige…' : 'Aún no hay ejercicios en la biblioteca')}</select>` : ''}
     <div class="eg ${h ? '' : 't'}" style="margin-top:14px">${h ? '<span>%</span>' : ''}<span>Series</span><span>Reps</span><span>${h ? 'o kg fijos' : 'Kg (opcional)'}</span><span></span></div>
     ${it.lineas.map((li, j) => `<div class="linea"><div class="eg ${h ? '' : 't'}">${(h ? ['pct','series','reps','kg'] : ['series','reps','kg']).map(k => `<input id="l-${i}-${j}-${k}" data-l="${k}" data-i="${i}" data-j="${j}" enterkeyhint="next" inputmode="${k === 'reps' ? 'text' : k === 'series' ? 'numeric' : 'decimal'}" autocomplete="off" value="${esc(li[k])}" aria-label="${{series:'Series', reps:'Repeticiones', pct:'Porcentaje', kg:'Kilos'}[k]}, línea ${j + 1}">`).join('')}${it.lineas.length > 1 ? `<button data-rml="${j}" data-i="${i}" aria-label="Quitar línea ${j + 1}">${ico('x')}</button>` : '<span></span>'}</div><div class="pie">${h ? `<div class="pv" id="pv-${i}-${j}">${esc(previa(it, li))}</div>` : ''}<button class="sec sig" data-sig="${i}-${j}"><span>Siguiente</span>${ico('der')}</button></div></div>`).join('')}
@@ -724,7 +725,7 @@ app.addEventListener('input', e => {
   }
   if (!draft) return;
   if (t.id === 'e-title') draft.title = t.value; else if (t.id === 'e-notes') draft.notes = t.value; else if (t.id === 'e-date') draft.date = t.value;
-  else if (D.pick) draft.athletes = $$('[data-pick]').filter(x => x.checked).map(x => x.dataset.pick);
+  else if (D.pick || t.id === 'picktodos') { const ps = $$('[data-pick]'); if (!D.pick) ps.forEach(x => x.checked = t.checked); draft.athletes = ps.filter(x => x.checked).map(x => x.dataset.pick); $('#picktodos').checked = ps.every(x => x.checked); }
   else if (D.k) { const it = draft.items[D.i], antes = it.tipo; it[D.k] = t.value || (D.k === 'refId' ? null : '');
     if (D.k === 'name') { if (elegirEj(it)) { if (it.tipo !== antes) render(); else { const s = $('#i-refId-' + D.i); if (s) s.value = it.refId || ''; } } } }
   else if (D.l) draft.items[D.i].lineas[D.j][D.l] = t.value;
@@ -757,6 +758,29 @@ app.addEventListener('focusin', e => { const t = e.target; if (!draft || !t.matc
 app.addEventListener('mousedown', e => { if (e.target.closest('[data-sig]')) e.preventDefault(); }); // no quitar el foco: así el teclado del móvil no se cierra
 app.addEventListener('click', e => { if (!e.target.closest('[data-sig]') || !draft || !casilla?.isConnected) return; const i = +casilla.dataset.i, s = siguiente(casilla); if (s.nueva) otraLinea(i); irCasilla(s.id); });
 app.addEventListener('keydown', e => { if (e.key !== 'Enter' || !draft || !e.target.matches('[data-l]')) return; e.preventDefault(); const s = siguiente(e.target); if (!s.nueva) irCasilla(s.id); });
+// Desplegable de ejercicios bajo la casilla: sale al escribir y se elige tocando, o con las flechas e Intro
+const cierraSug = () => $$('.sug:not(.hidden)').forEach(s => { s.classList.add('hidden'); s.innerHTML = ''; const n = s.parentNode.querySelector('input'); n.setAttribute('aria-expanded', 'false'); n.removeAttribute('aria-activedescendant'); });
+function abreSug(n) {
+  const i = n.dataset.i, l = X.sugerir(E, n.value, draft.items[i].tipo), s = $('#sug-' + i); cierraSug(); if (!l.length) return;
+  s.innerHTML = l.map((e, j) => `<button type="button" role="option" aria-selected="false" tabindex="-1" id="sug-${i}-${j}" data-sug="${esc(e.id)}"><strong>${esc(e.name)}</strong><span class="mut">${[TIPOS[e.tipo], e.group].filter(Boolean).map(esc).join(' · ')}</span></button>`).join('');
+  s.classList.remove('hidden'); s.scrollTop = 0; n.setAttribute('aria-expanded', 'true');
+  // que no quede tapado por el teclado o el menú: sube la casilla si falta sitio debajo
+  const v = visualViewport, r = n.getBoundingClientRect(); if (v && v.offsetTop + v.height - r.bottom < 300) scrollBy(0, r.top - v.offsetTop - 60);
+}
+function eligeSug(b) { const i = b.closest('.sug').id.slice(4), it = draft.items[i]; it.name = ejer(b.dataset.sug).name; elegirEj(it); cierraSug(); guardaDraft(); render(); irCasilla(`l-${i}-0-${it.tipo === 'halterofilia' ? 'pct' : 'series'}`); }
+app.addEventListener('input', e => { if (draft && e.target.dataset.k === 'name') abreSug(document.getElementById(e.target.id)); });
+app.addEventListener('mousedown', e => { if (e.target.closest('.sug')) e.preventDefault(); });
+app.addEventListener('click', e => { const b = e.target.closest('[data-sug]'); if (b && draft) eligeSug(b); });
+app.addEventListener('focusout', e => { if (e.target.dataset?.k === 'name' && e.target.isConnected) cierraSug(); });
+app.addEventListener('keydown', e => {
+  const n = e.target; if (!draft || n.dataset.k !== 'name') return;
+  const ops = [...$('#sug-' + n.dataset.i).children], k = ops.findIndex(o => o.getAttribute('aria-selected') === 'true');
+  if (e.key === 'Escape') return cierraSug();
+  if (e.key === 'Enter') { e.preventDefault(); if (ops[k]) eligeSug(ops[k]); else cierraSug(); return; }
+  if (!ops.length || !/^Arrow(Down|Up)$/.test(e.key)) return;
+  e.preventDefault(); const j = (k + (e.key === 'ArrowDown' ? 1 : k < 0 ? 0 : -1) + ops.length) % ops.length;
+  ops.forEach((o, x) => o.setAttribute('aria-selected', x === j)); ops[j].scrollIntoView({block:'nearest'}); n.setAttribute('aria-activedescendant', ops[j].id);
+});
 let rutaAnt = location.hash;
 addEventListener('hashchange', () => { dlgFin?.(null); if (!/marcas/.test(location.hash)) marcaSel = null; else if (/marcas/.test(rutaAnt)) marcaSel = null; 
   // La vista de día se mantiene al volver de un entreno; desde otra sección se empieza por la semana
