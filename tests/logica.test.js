@@ -50,3 +50,10 @@ test('importa listas con y sin cabecera, de Excel y con comillas', () => {
   assert.equal(X.parseCSV('nombre,descripcion\nA,"uno, ""dos""\ntres"')[0].descripcion, 'uno, "dos"\ntres');
   assert.equal(X.texto(Uint8Array.from([0x45, 0xf1, 0x65])), 'Eñe');
 });
+
+test('sugiere ejercicios por las primeras letras, sin importar tildes', () => {
+  const e = (name, tipo) => ({name, tipo}), E = [e('Arrancada', 'halterofilia'), e('Arrancada colgante', 'halterofilia'), e('Press militar', 'hipertrofia'), e('Push press', 'halterofilia'), e('Tirón de arrancada', 'halterofilia')], s = (q, t) => X.sugerir(E, q, t).map(x => x.name);
+  assert.deepEqual(s('arr', 'halterofilia'), ['Arrancada', 'Arrancada colgante', 'Tirón de arrancada']);
+  assert.deepEqual(s('arr col'), ['Arrancada colgante']); assert.deepEqual(s('TIRON'), ['Tirón de arrancada']);
+  assert.deepEqual(s('pr'), ['Press militar', 'Push press']); assert.deepEqual(s('litar'), []); assert.deepEqual(s('  '), []);
+});
