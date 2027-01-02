@@ -50,3 +50,23 @@ test('importa listas con y sin cabecera, de Excel y con comillas', () => {
   assert.equal(X.parseCSV('nombre,descripcion\nA,"uno, ""dos""\ntres"')[0].descripcion, 'uno, "dos"\ntres');
   assert.equal(X.texto(Uint8Array.from([0x45, 0xf1, 0x65])), 'Eñe');
 });
+
+test('la lista admite columnas de más, título encima y filas sin cabecera', () => {
+  let r = X.parseCSV('Mi lista\nEjercicio\tSeries\tTipo\tGrupo\nRemo\t4\tHipertrofia\tEspalda');
+  assert.deepEqual(r, [{nombre: 'Remo', tipo: 'hipertrofia', grupo: 'Espalda', descripcion: '', referencia: ''}]);
+  r = X.parseCSV('Arrancada alta\tHalterofilia\tTirón\tDesde tacos\tArrancada');
+  assert.equal(r[0].referencia, 'Arrancada'); assert.equal(r[0].descripcion, 'Desde tacos');
+});
+test('comparar la lista actualiza, añade y nunca vacía', () => {
+  const E = [{id: 'a', name: 'Arrancada', tipo: 'halterofilia', group: 'Técnica', desc: 'Del suelo', base: ''}, {id: 'b', name: 'SNATCH BALANCE', tipo: '', group: '', desc: '', base: ''}, {id: 'c', name: 'Tirón', tipo: 'halterofilia', group: 'T', desc: '', base: 'a'}];
+  const f = (nombre, o) => ({nombre, tipo: null, grupo: '', descripcion: '', referencia: '', ...o});
+  const d = X.compararLista(E, [f('Arrancada'), f('Snatch balance', {tipo: 'halterofilia', referencia: 'Nuevo'}), f('tiron', {grupo: 'Fuerza', referencia: 'Tirón'}), f('Nuevo', {referencia: 'Arrancada'}), f('nuevo'), f('Otro', {referencia: 'Nada'})]);
+  assert.equal(d.iguales, 1); assert.deepEqual(d.sinRef, ['Nada']);
+  assert.deepEqual(d.cambios.map(x => [x.e.id, x.c]), [['b', {name: 'Snatch balance', tipo: 'halterofilia', base: {nuevo: 'nuevo'}}], ['c', {name: 'tiron', group: 'Fuerza', base: ''}]]);
+  assert.deepEqual(d.nuevos.map(n => [n.r.nombre, n.base]), [['Nuevo', 'a'], ['Otro', undefined]]);
+});
+test('lee un Excel', async () => {
+  const b = require('node:fs').readFileSync(require('node:path').join(__dirname, 'lista.xlsx'));
+  const r = await X.parseXLSX(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  assert.deepEqual(r, [{nombre: 'Arrancada', tipo: 'halterofilia', grupo: 'Técnica & fuerza', descripcion: 'Descripción cambiada', referencia: ''}, {nombre: 'Zancada', tipo: 'hipertrofia', grupo: 'Pierna', descripcion: '', referencia: ''}]);
+});

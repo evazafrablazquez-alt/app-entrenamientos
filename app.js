@@ -559,10 +559,10 @@ function renderLib() {
   const list = E.filter(e => (!qTipo || e.tipo === qTipo) && (!qq || (e.name + ' ' + e.group).toLowerCase().includes(qq)));
   app.innerHTML = `<div class="stack"><div><h1>Ejercicios</h1><p class="mut">${plural(E.length, 'ejercicio', 'ejercicios')} en la biblioteca.</p></div>
   ${puede ? `<div class="row"><button class="grow" id="nuevoej">Añadir ejercicio</button><button class="sec grow" id="verimp">Importar lista</button></div>` : ''}
-  ${puede && importar ? `<div class="card"><h2>Importar lista</h2><p class="mut">Copia las filas desde Excel o Google Sheets y pégalas aquí, o sube un archivo CSV. Con esta primera fila de títulos se reconoce cada columna; solo el nombre es obligatorio:</p><p class="nota" style="overflow-wrap:anywhere">Ejercicio · Tipo · Grupo · Descripción · Máximo de</p><p class="mut">“Tipo” es Halterofilia o Hipertrofia. “Máximo de” es el ejercicio del que sale el porcentaje: por ejemplo, Arrancada para la arrancada colgante. Los repetidos se saltan.</p>
-    <textarea id="imp" aria-label="Lista de ejercicios" placeholder="Pega aquí la lista">${esc(importar.txt)}</textarea><label for="impf">O un archivo CSV</label><input type="file" id="impf" accept=".csv,.txt,.tsv,text/csv,text/plain">
-    ${importar.rows ? `<p><strong>${plural(importar.rows.length, 'ejercicio nuevo', 'ejercicios nuevos')}</strong>${importar.rep ? `, ${importar.rep} ya estaban` : ''}.</p>${importar.rows.slice(0, 5).map(r => `<div class="lib"><div><strong>${esc(r.nombre)}</strong><div class="mut">${[TIPOS[r.tipo] || 'Sin tipo', r.grupo, r.descripcion, r.referencia && '% de ' + r.referencia].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}${importar.rows.length > 5 ? `<p class="mut">Y ${importar.rows.length - 5} más.</p>` : ''}` : ''}
-    <div class="row" style="margin-top:12px">${importar.rows?.length ? `<button id="doimp">Importar ${importar.rows.length}</button>` : '<button id="revimp">Revisar</button>'}<button class="sec" id="cierraimp">Cerrar</button></div></div>` : ''}
+  ${puede && importar ? `<div class="card"><h2>Importar lista</h2><p class="mut">Sube tu Excel, o copia las filas y pégalas aquí. Los ejercicios nuevos se añaden y los que ya están se actualizan. Con esta primera fila de títulos se reconoce cada columna; solo el nombre es obligatorio:</p><p class="nota" style="overflow-wrap:anywhere">Ejercicio · Tipo · Grupo · Descripción · Máximo de</p><p class="mut">“Tipo” es Halterofilia o Hipertrofia. “Máximo de” es el ejercicio del que sale el porcentaje: por ejemplo, Arrancada para la arrancada colgante. Una casilla vacía no borra lo que había, y los que no estén en la lista se quedan como están. Para cambiar un nombre o borrar, usa “Editar” en el ejercicio.</p>
+    <textarea id="imp" aria-label="Lista de ejercicios" placeholder="Pega aquí la lista">${esc(importar.txt)}</textarea><label for="impf">O un archivo (Excel o CSV)</label><input type="file" id="impf" accept=".xlsx,.csv,.txt,.tsv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    ${importar.dif ? resumenImp(importar.dif) : ''}
+    <div class="row" style="margin-top:12px">${hayImp() ? `<button id="doimp">${importar.dif.cambios.length ? 'Guardar cambios' : `Importar ${importar.dif.nuevos.length}`}</button>` : '<button id="revimp">Revisar</button>'}<button class="sec" id="cierraimp">Cerrar</button></div></div>` : ''}
   <div><input id="eq" type="search" placeholder="Buscar ejercicio o grupo" aria-label="Buscar" value="${esc(q)}"><div class="seg" style="margin-top:10px">${[['','Todos'],...Object.entries(TIPOS)].map(([k, n]) => `<button data-qtipo="${k}" class="${k === qTipo ? 'on' : ''}" aria-pressed="${k === qTipo}">${n}</button>`).join('')}</div></div>
   <div>${list.map(e => `<div class="lib"><div class="grow"><h3>${esc(e.name)}</h3><div class="mut">${[TIPOS[e.tipo], e.group, e.base && ejer(e.base) && '% de ' + ejer(e.base).name].filter(Boolean).map(esc).join(' · ')}</div>${e.desc ? `<div class="mut pre">${esc(e.desc)}</div>` : ''}</div>${puede ? `<button class="txt" data-editex="${esc(e.id)}">Editar</button>` : ''}</div>`).join('') || `<p class="empty">${E.length ? 'Ningún ejercicio coincide.' : puede ? 'La biblioteca está vacía. Importa tu lista o añade ejercicios uno a uno.' : 'Tu entrenador todavía no ha cargado ejercicios.'}</p>`}</div></div>`;
 }
@@ -587,27 +587,36 @@ async function editarEj(e, ini) { // ini: nombre y tipo ya escritos en un entren
   if (error) return fail('No se pudo guardar', error);
   toast('Guardado en la biblioteca'); await loadAll(); return row.nombre;
 }
-function revisarImp(txt) {
-  const vistos = new Set(E.map(e => e.name.toLowerCase())); importar = {txt, rows:[], rep:0};
-  X.parseCSV(txt).forEach(r => { const k = r.nombre.toLowerCase(); if (vistos.has(k)) importar.rep++; else { vistos.add(k); importar.rows.push(r); } });
-  if (!importar.rows.length) toast(importar.rep ? 'Todos ya estaban en la biblioteca' : 'No he encontrado ejercicios');
-  render();
+const hayImp = () => !!importar?.dif && importar.dif.nuevos.length + importar.dif.cambios.length > 0;
+const CAMPOS = {name:'nombre', tipo:'tipo', group:'grupo', desc:'descripción', base:'máximo de'};
+function resumenImp({nuevos, cambios, iguales, sinRef}) {
+  const lista = (l, f) => l.slice(0, 5).map(f).join('') + (l.length > 5 ? `<p class="mut">Y ${l.length - 5} más.</p>` : ''), fila = (n, t) => `<div class="lib"><div><strong>${esc(n)}</strong><div class="mut">${t}</div></div></div>`;
+  if (!nuevos.length && !cambios.length) return `<p class="nota" role="status">${iguales ? `No hay nada que cambiar: ${iguales === 1 ? 'el ejercicio de la lista ya está' : `los ${iguales} ejercicios de la lista ya están`} igual en la biblioteca.` : 'No he encontrado ejercicios. Comprueba que la primera fila tiene los títulos y que hay una columna “Ejercicio”.'}</p>`;
+  return `<p role="status"><strong>${[nuevos.length && plural(nuevos.length, 'ejercicio nuevo', 'ejercicios nuevos'), cambios.length && `${cambios.length} con cambios`].filter(Boolean).join(' y ')}</strong>${iguales ? `, ${iguales} sin cambios` : ''}.</p>
+    ${nuevos.length ? `<h3>Nuevos</h3>${lista(nuevos, ({r}) => fila(r.nombre, [TIPOS[r.tipo] || 'Sin tipo', r.grupo, r.descripcion, r.referencia && '% de ' + r.referencia].filter(Boolean).map(esc).join(' · ')))}` : ''}
+    ${cambios.length ? `<h3>Con cambios</h3>${lista(cambios, ({e, c}) => fila(c.name || e.name, 'Cambia: ' + Object.keys(c).map(k => CAMPOS[k]).join(', ')))}` : ''}
+    ${sinRef.length ? `<p class="mut">No encuentro el máximo de: ${esc(sinRef.slice(0, 3).join(', '))}. Lo demás se guarda igual.</p>` : ''}`;
+}
+function revisarImp(txt, filas) { // filas: ya leídas de un archivo
+  const rows = (filas || X.parseCSV(txt)).map(r => mig() ? r : {...r, tipo:null, referencia:''});
+  importar = {txt, filas, dif:X.compararLista(E, rows)}; render();
+}
+async function archivoImp(f) {
+  if (/\.(xls|numbers)$/i.test(f.name)) return toast('Ese formato no se puede leer: guárdalo como .xlsx o CSV');
+  const buf = await f.arrayBuffer();
+  if (!/\.xlsx$/i.test(f.name)) return revisarImp(X.texto(buf));
+  let filas; try { filas = await X.parseXLSX(buf); } catch (_) { return toast('No he podido leer el Excel: copia las filas y pégalas'); }
+  revisarImp('', filas);
 }
 async function importarEj(btn) {
-  btn.disabled = true; btn.textContent = 'Importando…';
-  const rows = importar.rows, ids = new Map(E.map(e => [e.name.toLowerCase(), e.id])), dueno = duenoBiblioteca();
-  const filas = rows.map(r => { const id = uid(); ids.set(r.nombre.toLowerCase(), id); return {id, r}; });
-  for (let i = 0; i < filas.length; i += 200) {
-    const {error} = await sb.from('ejercicios').insert(filas.slice(i, i + 200).map(({id, r}) => ({id, nombre:r.nombre, grupo:r.grupo, descripcion:r.descripcion, entrenador_id:dueno, ...(mig() ? {tipo:r.tipo} : {})})));
-    if (error) { fail(i ? `Solo se importaron ${i}` : 'Error al importar', error); await loadAll(); return revisarImp(importar.txt); }
-  }
-  // Segunda pasada: enlazar cada ejercicio con el máximo del que sale su porcentaje
-  const porBase = {}, sinRef = [];
-  if (mig()) filas.forEach(({id, r}) => { if (!r.referencia || r.referencia.toLowerCase() === r.nombre.toLowerCase()) return; const b = ids.get(r.referencia.toLowerCase()); if (b) (porBase[b] ||= []).push(id); else sinRef.push(r.referencia); });
-  let mal = 0;
-  for (const [b, l] of Object.entries(porBase)) for (let i = 0; i < l.length; i += 100) if ((await sb.from('ejercicios').update({base_id:b}).in('id', l.slice(i, i + 100))).error) mal++;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  const {nuevos, cambios} = importar.dif, {txt, filas} = importar, ids = new Map(nuevos.map(n => [n.k, uid()])), dueno = duenoBiblioteca();
+  const fila = (id, x) => ({id, nombre:x.name, grupo:x.group, descripcion:x.desc, entrenador_id:dueno, ...(mig() ? {tipo:x.tipo || null, base_id:(x.base?.nuevo ? ids.get(x.base.nuevo) : x.base) || null} : {})});
+  // Todo en una sola petición: o se guarda entero o no se guarda nada
+  const {error} = await sb.from('ejercicios').upsert([...nuevos.map(({k, r, base}) => fila(ids.get(k), {name:r.nombre, group:r.grupo, desc:r.descripcion, tipo:r.tipo, base})), ...cambios.map(({e, c}) => fila(e.id, {...e, ...c}))]);
+  if (error) { fail('No se pudo guardar la lista', error); return revisarImp(txt, filas); }
   importar = null; await loadAll();
-  toast(mal ? 'Importados, pero faltó enlazar algunos máximos' : sinRef.length ? `Importados. No encuentro: ${[...new Set(sinRef)].slice(0, 3).join(', ')}` : plural(rows.length, 'ejercicio importado', 'ejercicios importados'));
+  toast([nuevos.length && plural(nuevos.length, 'ejercicio añadido', 'ejercicios añadidos'), cambios.length && plural(cambios.length, 'actualizado', 'actualizados')].filter(Boolean).join(' y '));
 }
 
 /* ---------- EVENTOS ---------- */
@@ -707,7 +716,7 @@ app.addEventListener('click', async e => {
 app.addEventListener('input', e => {
   const t = e.target, D = t.dataset;
   if (t.id === 'eq') { q = t.value; return render(); }
-  if (t.id === 'imp') { importar.txt = t.value; if (importar.rows) { importar.rows = null; render(); } return; }
+  if (t.id === 'imp') { importar.txt = t.value; if (importar.dif) { importar.dif = importar.filas = null; render(); } return; }
   if (t.id === 'c-pct') { calc.pct = t.value; $('#c-res').textContent = calcTxt(isCoach() ? ruta().id : me.id); return; }
   if (ruta().v === 'entreno' && work) {
     if (t.id === 'com') { work.log.comment = t.value; return guardaBorrador(); }
@@ -728,7 +737,7 @@ app.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'calat') { calAtleta = t.value; return render(); }
   if (t.id === 'c-ej') { calc.ej = t.value; $('#c-res').textContent = calcTxt(isCoach() ? ruta().id : me.id); return; }
-  if (t.id === 'impf' && t.files[0]) { if (/\.xlsx?$/i.test(t.files[0].name)) return toast('Es un Excel: copia las filas y pégalas, o guárdalo como CSV'); return revisarImp(X.texto(await t.files[0].arrayBuffer())); }
+  if (t.id === 'impf' && t.files[0]) return archivoImp(t.files[0]);
   if (t.id === 'foto' && t.files[0]) return subirFoto(t.files[0]);
   if (t.id === 'permbib') { const id = ruta().id, {error} = await sb.rpc('permitir_biblioteca', {p_atleta:id, p_permitir:t.checked}); if (error) { t.checked = !t.checked; return fail('No se pudo cambiar', error); } atleta(id).gestiona_biblioteca = t.checked; return toast('Guardado'); }
   if (t.id !== 'vid') return;
