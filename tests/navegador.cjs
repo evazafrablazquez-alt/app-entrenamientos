@@ -70,6 +70,22 @@ const srv = http.createServer((q, r) => { let p = new URL(q.url, 'http://x').pat
   /* Pantalla estrecha y sesión cerrada */
   const editorEstrecho = async () => { const p = await abrir('window.DEMO_USER="coach"'); await p.setViewportSize({width:320, height:640}); await ir(p, 'nuevo'); await p.click('#l-0-0-reps'); await foto(p, '22-320-editor'); await p.context().close(); };
   const estrecha = async () => { const p = await abrir(); await p.setViewportSize({width:320, height:640}); for (const h of ['semana', 'calendario', 'marcas', 'perfil']) { await ir(p, h); await foto(p, '20-320-' + h); } await ir(p, 'semana'); await p.click('.dia.hoy a.it >> nth=-1'); await foto(p, '20-320-entreno'); await ir(p, 'perfil'); await p.click('#salir'); await p.waitForSelector('#authf'); await foto(p, '21-login'); };
-  await Promise.all([atleta(), entrenador(), sinMigrar('lucia'), sinMigrar('coach'), estrecha(), editorEstrecho()]);
+  /* Avisos en el móvil, con las notificaciones del navegador simuladas */
+  const avisos = async () => {
+  const push = permiso => `window.DEMO_AVISOS=true;{let sub=null;const reg={pushManager:{getSubscription:async()=>sub,subscribe:async()=>sub={endpoint:'https://push/1',toJSON:()=>({endpoint:'https://push/1',keys:{p256dh:'a',auth:'b'}}),unsubscribe:async()=>{sub=null}}}};
+    Object.defineProperty(navigator,'serviceWorker',{value:{ready:Promise.resolve(reg),getRegistration:async()=>reg,addEventListener:(_,f)=>{window.llegaMensaje=f}}});window.Notification={permission:'default',requestPermission:async()=>Notification.permission='${permiso}'};}`;
+  let p = await abrir(push('granted')); await p.route('https://demo/**', r => r.fulfill({json:{clave:'BAAA'}}));
+  await p.waitForSelector('#avison'); await foto(p, '30-avisos-semana'); await p.click('#avison'); await p.waitForTimeout(80); assert.equal(await p.locator('#avisos').count(), 0); assert.deepEqual(await db(p, () => [DEMO_DB.avisos_dispositivos.length, DEMO_PRUEBAS]), [1, 1]);
+  await ir(p, 'perfil'); await foto(p, '31-avisos-perfil'); assert.match(await p.innerText('#avisos'), /Este móvil te avisa/); await p.click('#avistest'); assert.equal(await db(p, () => DEMO_PRUEBAS), 2);
+  // si el móvil pierde la suscripción, se vuelve a apuntar solo al abrir la app
+  await db(p, () => { DEMO_DB.avisos_dispositivos = []; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(150); assert.equal(await db(p, () => DEMO_DB.avisos_dispositivos.length), 1);
+  await p.click('#avisoff'); await p.waitForSelector('#avison'); assert.equal(await db(p, () => DEMO_DB.avisos_dispositivos.length), 0);
+  // tocar un aviso con la app abierta lleva al entreno recién publicado
+  await db(p, () => { DEMO_DB.entrenamientos.push({...DEMO_DB.entrenamientos[2], id:'recien', titulo:'Recién publicado'}); llegaMensaje({data:{abrir:'#entreno-recien'}}); }); await p.waitForTimeout(150); assert.match(await txt(p), /Recién publicado/);
+  await ir(p, 'perfil'); await p.click('#avison'); await p.waitForSelector('#avisoff'); await p.click('#salir'); await p.waitForSelector('#authf'); assert.equal(await db(p, () => DEMO_DB.avisos_dispositivos.length), 0, 'al salir, el móvil deja de recibir avisos'); await p.context().close();
+  p = await abrir(push('denied')); await p.waitForSelector('#avison'); await p.click('#avison'); await ir(p, 'perfil'); assert.match(await p.innerText('#avisos'), /bloqueadas/); await p.context().close();
+  p = await abrir('window.DEMO_AVISOS=true;delete window.PushManager;Object.defineProperty(navigator,"userAgent",{value:"iPhone"})'); await p.waitForSelector('#avisos'); assert.match(await p.innerText('#avisos'), /pantalla de inicio/); await foto(p, '32-avisos-iphone'); await p.click('#avisluego'); assert.equal(await p.locator('#avisos').count(), 0); await p.context().close();
+  p = await abrir(push('granted') + 'window.DEMO_USER="coach"'); await p.waitForSelector('a.card'); await ir(p, 'perfil'); assert.equal(await p.locator('#avisos').count(), 0); await p.context().close(); };
+  await Promise.all([avisos(), atleta(), entrenador(), sinMigrar('lucia'), sinMigrar('coach'), estrecha(), editorEstrecho()]);
   assert.deepEqual(errs, []); console.log('Recorrido completo sin errores'); await br.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

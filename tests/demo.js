@@ -26,6 +26,7 @@ const DB = window.DEMO_DB = {
     w('Fuerza de pierna', d(0), [hl('st','Sentadilla trasera','st',[['4','4','72']])], 'pablo')],
   registros:[], miembros:[]
 };
+if (window.DEMO_AVISOS) DB.avisos_dispositivos = [];
 const E = DB.entrenamientos;
 DB.registros.push({entrenamiento_id:E[0].id, hecho:true, hecho_at:at(E[0].fecha), esfuerzo:'7', comentario:'Muy cómoda hasta el 75.', videos:[], updated_at:now(), items:[{id:E[0].items[0].id, sets:[40,48,54.5,60].map(plan => ({done:true, plan}))}, {id:E[0].items[1].id, sets:[['20','10'],['20','10'],['22,5','8']].map(([kg, reps]) => ({kg, reps}))}]});
 if (!mig) { DB.perfiles.forEach(p => { delete p.foto; delete p.redondeo; delete p.gestiona_biblioteca; }); delete DB.maximos; delete DB.eventos; DB.ejercicios.forEach(e => { delete e.tipo; delete e.base_id; }); E.forEach(e => delete e.fecha_original); }
@@ -55,6 +56,8 @@ function from(t) {
   return b;
 }
 const RPC = {
+  avisos_activar({p_endpoint}) { DB.avisos_dispositivos.push({endpoint:p_endpoint, persona_id:user}); }, avisos_probar() { window.DEMO_PRUEBAS = (window.DEMO_PRUEBAS || 0) + 1; },
+  avisos_desactivar({p_endpoint}) { DB.avisos_dispositivos = DB.avisos_dispositivos.filter(d => d.endpoint !== p_endpoint); },
   mover_entreno({p_id, p_fecha}) { const x = E.find(e => e.id === p_id), o = x.fecha_original || x.fecha; x.fecha_original = o === p_fecha ? null : o; x.fecha = p_fecha; },
   permitir_biblioteca({p_atleta, p_permitir}) { DB.perfiles.find(p => p.id === p_atleta).gestiona_biblioteca = p_permitir; },
   quitar_atleta({p_atleta}) { DB.perfiles.find(p => p.id === p_atleta).entrenador_id = null; },

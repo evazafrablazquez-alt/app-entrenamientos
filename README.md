@@ -7,12 +7,13 @@ App web instalable (PWA) para que un entrenador envíe entrenamientos y sus atle
 
 ## Puesta en marcha
 
-1. En Supabase, *SQL Editor*, ejecutar en orden `supabase/schema.sql`, `supabase/002_entrenador_atletas.sql` y `supabase/003_semana_maximos_calendario.sql`.
+1. En Supabase, *SQL Editor*, ejecutar en orden `supabase/schema.sql`, `supabase/002_entrenador_atletas.sql`, `supabase/003_semana_maximos_calendario.sql` y `supabase/004_avisos_movil.sql`. En la 004, la dirección de la función lleva el id del proyecto: cambiarla si es otro.
 2. Añadir los emails de los entrenadores en la tabla `miembros` con rol `entrenador`. El resto de personas se registra como atleta y se conecta con el código de su entrenador.
 3. Copiar *Project URL* y la clave *anon/publishable* en `config.js`.
 4. En *Authentication > URL Configuration*, poner la dirección de GitHub Pages como *Site URL*.
+5. Para los avisos en el móvil, desplegar `supabase/functions/avisos` sin verificación de JWT. Crea sus propias claves la primera vez y las guarda en la base de datos.
 
-La app funciona también sin la migración 003, pero oculta máximos, competiciones, fotos y mover entrenos.
+La app funciona también sin la migración 003, pero oculta máximos, competiciones, fotos y mover entrenos; sin la 004, oculta los avisos en el móvil.
 
 ## Archivos
 
